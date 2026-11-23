@@ -56,6 +56,17 @@ npx expo start        # scan the QR code with Expo Go on your phone
 npm run web           # or run it in a browser
 ```
 
+## Play in a browser (GitHub Pages)
+
+A ready-to-serve web build lives in `docs/`. To publish it:
+
+1. On GitHub, open **Settings → Pages**.
+2. Under **Build and deployment**, choose **Deploy from a branch**, then pick the branch
+   (e.g. `main` after merging) and the **/docs** folder, and save.
+3. After a minute the game is live at `https://<your-username>.github.io/Echo-Life/`.
+
+After changing the game, run `npm run build:pages` and commit `docs/` to update the site.
+
 Other scripts:
 
 ```bash

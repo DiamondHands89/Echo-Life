@@ -30,7 +30,8 @@
     "sim": "tsx scripts/sample-life.ts",
     "lint": "expo lint",
     "balance": "tsx scripts/balance.ts",
-    "longevity": "tsx scripts/longevity.ts"
+    "longevity": "tsx scripts/longevity.ts",
+    "build:pages": "node scripts/build-pages.mjs"
   },
   "private": true
 }
