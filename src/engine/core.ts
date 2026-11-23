@@ -55,7 +55,7 @@ export function bump(g: GameState, id: string, delta: number): void {
 }
 
 /** Count of times an action key was used this year; increments it. */
-export function useFlag(g: GameState, key: string): number {
+export function countFlag(g: GameState, key: string): number {
   const n = g.yearFlags[key] ?? 0;
   g.yearFlags[key] = n + 1;
   return n;
@@ -67,7 +67,7 @@ export function flag(g: GameState, key: string): number {
 
 /** Diminishing returns: full effect first use, halves after, 0 after `max` uses. */
 export function diminish(g: GameState, key: string, max = 4): number {
-  const n = useFlag(g, key);
+  const n = countFlag(g, key);
   if (n >= max) return 0;
   return 1 / (1 + n);
 }
@@ -103,7 +103,9 @@ export function cap(s: string): string {
 }
 
 export function netWorth(g: GameState): number {
-  return g.money + g.assets.reduce((s, a) => s + a.value, 0) - g.education.studentLoans + (g.luxury?.data.businessValue ?? 0);
+  const assets = g.assets.reduce((s, a) => s + a.value - (a.loan ?? 0), 0);
+  const stocks = Object.entries(g.portfolio ?? {}).reduce((s, [id, h]) => s + h.shares * (g.market?.[id] ?? 0), 0);
+  return g.money + assets + stocks - g.education.studentLoans + (g.luxury?.data.businessValue ?? 0);
 }
 
 export function inPrison(g: GameState): boolean {

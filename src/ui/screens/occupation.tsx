@@ -1,15 +1,13 @@
 import { useMemo } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import {
   applyForJob, askPromotion, askRaise, availablePrograms, dropOut, enroll, gradeLabel, highestEducation, jobById, jobEligibility,
   jobListings, jobTitle, LUXURY_PATHS, meetCoworker, money, pathById, playerAge, programById, quitJob, retire, slackOff, startLuxury,
-  studyHarder, workHarder, makeFriends, type ProgramKind,
+  studyHarder, workHarder, makeFriends, royalTitle, officeTitle, rankName, branchLabel, type ProgramKind,
 } from '../../engine';
-import { Bar, Button, Info, Pill, Row, Screen, Section, useChoice } from '../components';
+import { Bar, Info, Row, Screen, Section, useChoice } from '../components';
 import { useNav } from '../nav';
-import { PREMIUM_PRICE_LABEL, PURCHASES_ARE_STUBBED } from '../purchases';
 import { store, useGame, useStore } from '../store';
-import { useTheme } from '../theme';
 
 export function OccupationScreen() {
   const g = useGame();
@@ -61,12 +59,20 @@ export function OccupationScreen() {
         </Section>
       ) : null}
 
+      {age >= 16 || g.royal ? (
+        <Section title="Public service">
+          {g.royal ? <Row emoji="👑" title="Royal duties" subtitle={`${royalTitle(g)} · ${g.royal.house}`} onPress={() => nav.push({ name: 'royal' })} /> : null}
+          {age >= 16 ? <Row emoji="🏛️" title="Politics" subtitle={g.politics.office ? officeTitle(g, g.politics.office.id) : g.politics.campaign ? 'Campaigning' : 'Activism, parties, elections'} onPress={() => nav.push({ name: 'politics' })} /> : null}
+          {age >= 18 || g.military ? <Row emoji="🎖️" title="Military" subtitle={g.military ? `${rankName(g.military)} · ${branchLabel(g.military.branch)}` : 'Enlist or commission as an officer'} onPress={() => nav.push({ name: 'military' })} last /> : null}
+        </Section>
+      ) : null}
+
       {age >= 16 ? (
         <Section title="Luxury side careers" note="Premium careers you can run alongside your regular job.">
           {lux && g.luxury ? (
             <Row emoji={lux.emoji} title={lux.name} subtitle={lux.ranks[g.luxury.rank]} onPress={() => nav.push({ name: 'luxury' })} last />
           ) : (
-            <Row emoji="👑" title="Explore luxury careers" subtitle="Business owner, organized crime, spy, assassin, pro athlete, pro fighter" badge={store.premium ? undefined : 'PREMIUM'} onPress={() => nav.push({ name: 'luxury' })} last />
+            <Row emoji="👑" title="Explore luxury careers" subtitle="Business, organized crime, spy, assassin, athlete, fighter, movie star, music superstar" badge={store.premium ? undefined : 'PREMIUM'} onPress={() => nav.push({ name: 'luxury' })} last />
           )}
         </Section>
       ) : null}
@@ -213,40 +219,6 @@ export function LuxuryScreen() {
           </Section>
         );
       })}
-    </Screen>
-  );
-}
-
-export function PremiumScreen() {
-  const s = useStore();
-  const t = useTheme();
-  const nav = useNav();
-  return (
-    <Screen title="Premium">
-      <Text style={{ fontSize: 56, textAlign: 'center', marginTop: 8 }}>👑</Text>
-      <Text style={{ fontSize: 26, fontWeight: '900', textAlign: 'center', color: t.text, marginVertical: 8 }}>Echo Life Premium</Text>
-      <Text style={{ fontSize: 15, textAlign: 'center', color: t.sub, marginBottom: 20 }}>A one-time unlock for every luxury side career, in every generation.</Text>
-      <Section>
-        {LUXURY_PATHS.map((p, i) => (
-          <Row key={p.id} emoji={p.emoji} title={p.name} subtitle={p.variants.map((v) => v.label).join(' · ')} last={i === LUXURY_PATHS.length - 1} />
-        ))}
-      </Section>
-      {s.premium ? (
-        <View style={{ alignItems: 'center', gap: 12 }}>
-          <Pill text="✓ PREMIUM UNLOCKED" color={t.success} />
-          <Button title="Explore luxury careers" onPress={() => { nav.pop(); }} style={{ alignSelf: 'stretch' }} />
-        </View>
-      ) : (
-        <>
-          <Button title={`Unlock for ${PREMIUM_PRICE_LABEL}`} onPress={() => s.buyPremium()} />
-          <Button title="Restore purchases" kind="secondary" onPress={() => s.restore()} style={{ marginTop: 10 }} />
-        </>
-      )}
-      {PURCHASES_ARE_STUBBED ? (
-        <Text style={{ color: t.sub, fontSize: 12, textAlign: 'center', marginTop: 16 }}>
-          Development build: purchases are simulated and no payment is taken.
-        </Text>
-      ) : null}
     </Screen>
   );
 }

@@ -1,4 +1,4 @@
-import { fameTier, fullName, highestEducation, money, netWorth, playerAge, player } from '../../engine';
+import { currentCountry, fameTier, fullName, highestEducation, money, netWorth, playerAge, player, religionLabel, royalTitle, sexualityLabel, challengeById } from '../../engine';
 import { Bar, Row, Screen, Section, useChoice } from '../components';
 import { useNav } from '../nav';
 import { store, useGame, useStore } from '../store';
@@ -13,7 +13,10 @@ export function ProfileScreen() {
   return (
     <Screen title="Profile">
       <Section title={fullName(me)}>
-        <Row emoji="🎂" title={`Age ${playerAge(g)} · born ${me.birthYear}`} subtitle={`Generation ${g.generation}`} />
+        <Row emoji="🎂" title={`Age ${playerAge(g)} · born ${me.birthYear}`} subtitle={`Generation ${g.generation}${g.royal ? ` · ${royalTitle(g)} of the ${g.royal.house}` : ''}`} />
+        <Row emoji={currentCountry(g).emoji} title={currentCountry(g).name} onPress={() => nav.push({ name: 'world' })} />
+        <Row emoji="🏳️‍🌈" title={`${sexualityLabel(g.sexuality)} · ${religionLabel(g.religion)}`} subtitle="Identity" onPress={() => nav.push({ name: 'identity' })} />
+        {g.challenge ? <Row emoji={challengeById(g.challenge)!.emoji} title={`Challenge: ${challengeById(g.challenge)!.name}`} subtitle={g.challengeDone ? '✓ Completed' : challengeById(g.challenge)!.desc} /> : null}
         <Row emoji="🎓" title={highestEducation(g)} />
         <Row emoji="💰" title={`Net worth ${money(netWorth(g))}`} />
         <Row emoji="🌟" title={fameTier(g.fame.fame)} subtitle={`Fame ${Math.round(g.fame.fame)}`} />
@@ -29,7 +32,9 @@ export function ProfileScreen() {
         </View>
       </Section>
       <Section title="Game">
-        <Row emoji="👑" title={s.premium ? 'Premium unlocked' : 'Unlock Premium'} onPress={() => nav.push({ name: 'premium' })} />
+        <Row emoji="🛍️" title="Store" subtitle="Premium, Time Machine, God Mode" onPress={() => nav.push({ name: 'premium' })} />
+        <Row emoji="✨" title="God Mode" subtitle={s.has('godMode') ? undefined : 'Locked'} onPress={() => nav.push({ name: 'godMode' })} />
+        <Row emoji="🎀" title="Ribbons & challenges" onPress={() => nav.push({ name: 'trophies' })} />
         <Row emoji="🌳" title="Family tree" onPress={() => nav.push({ name: 'familyTree' })} />
         <Row
           emoji="🔄"

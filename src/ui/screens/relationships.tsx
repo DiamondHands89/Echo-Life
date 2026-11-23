@@ -1,10 +1,10 @@
 import { Text, View } from 'react-native';
 import {
   adopt, ageOf, familyOf, familyReunion, findDates, flings, fullName, interactionsFor, inviteToLive, isActiveRomance, isAlive,
-  kinLabel, labelFor, makeFriends, moveInWith, partners, playerAge, money, type FamilyGroup, type GameState,
+  kinLabel, labelFor, makeFriends, moveInWith, partners, playerAge, money, godAdjustPerson, type FamilyGroup, type GameState,
 } from '../../engine';
 import { avatar } from '../avatar';
-import { Bar, Info, Pill, Row, Screen, Section } from '../components';
+import { Bar, Button, Info, Pill, Row, Screen, Section } from '../components';
 import { useNav } from '../nav';
 import { store, useGame } from '../store';
 import { useTheme } from '../theme';
@@ -63,6 +63,7 @@ export function RelationshipsScreen() {
         {age >= 18 ? <Row emoji="📱" title="Find love on a dating app" onPress={() => store.act((gg) => findDates(gg, 'app'))} /> : null}
         {age >= 18 ? <Row emoji="👵" title="Let the family set you up" subtitle="Your relatives pick the candidates" onPress={() => store.act((gg) => findDates(gg, 'family'))} /> : null}
         {age >= 21 ? <Row emoji="🍼" title="Adopt a child" subtitle={money(15000)} onPress={() => store.act(adopt)} /> : null}
+        {age >= 21 ? <Row emoji="🧪" title="Fertility clinic" subtitle="IVF, donors and surrogacy" onPress={() => nav.push({ name: 'fertility' })} /> : null}
         <Row emoji="🎉" title="Attend a family reunion" onPress={() => store.act(familyReunion)} />
         {age >= 5 ? <Row emoji="👋" title="Go out and meet people" onPress={() => store.act((gg) => makeFriends(gg, age < 18 ? 'the park' : 'a local event'))} /> : null}
         <Row emoji="🌳" title="View the family tree" onPress={() => nav.push({ name: 'familyTree' })} last />
@@ -150,6 +151,17 @@ export function PersonScreen({ id }: { id: string }) {
             onPress={() => store.act((gg) => it.run(gg, id))} />
         ))}
       </Section>
+      {store.has('godMode') ? (
+        <Section title="✨ God Mode">
+          {(['closeness', 'openness', 'looks', 'health'] as const).map((f) => (
+            <View key={f} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8, gap: 8 }}>
+              <Text style={{ flex: 1, color: t.text, fontWeight: '600' }}>{f === 'closeness' ? 'Relationship' : f.charAt(0).toUpperCase() + f.slice(1)}</Text>
+              <Button title="−10" kind="secondary" style={{ paddingVertical: 6 }} onPress={() => store.act((gg) => godAdjustPerson(gg, id, f, -10), { silent: true })} />
+              <Button title="+10" kind="secondary" style={{ paddingVertical: 6 }} onPress={() => store.act((gg) => godAdjustPerson(gg, id, f, 10), { silent: true })} />
+            </View>
+          ))}
+        </Section>
+      ) : null}
       {myAge >= 18 && !r?.household ? (
         <Section title="Living arrangements">
           {kin ? <Row emoji="🏡" title={`Move in with ${p.first}`} onPress={() => store.act((gg) => moveInWith(gg, id))} /> : null}

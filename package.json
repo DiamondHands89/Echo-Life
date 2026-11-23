@@ -14,6 +14,8 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "vitest": "^5.1.1"
@@ -25,7 +27,10 @@
     "web": "expo start --web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "sim": "tsx scripts/sample-life.ts"
+    "sim": "tsx scripts/sample-life.ts",
+    "lint": "expo lint",
+    "balance": "tsx scripts/balance.ts",
+    "longevity": "tsx scripts/longevity.ts"
   },
   "private": true
 }

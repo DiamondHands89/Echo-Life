@@ -6,18 +6,34 @@ import { randomEvents } from './events';
 import { causeOfDeath, describeHousehold, familyOf, generateFamilyAndPlayer, kinLabel, mortality, simulateFamilyYear } from './family';
 import { financesYear } from './assets';
 import { illnessYear } from './health';
+import { comingOutCheck, randomSexuality, sexualityLabel } from './identity';
+import { ensureMarket, marketYear, rentalYear } from './investing';
+import { challengeById, checkChallenge, distributeEstate, earnedRibbons, trackMilestones } from './legacy';
 import { fameYear, hobbiesYear, petsYear } from './lifestyle';
 import { luxuryYear } from './luxury';
-import { CITIES } from './names';
+import { militaryYear } from './military';
+import { politicsYear } from './politics';
 import { romanceYear } from './relationships';
 import { chance, int, pick } from './rng';
-import type { GameState, Gender } from './types';
+import { makeRoyal, royalTitle, royaltyYear, successionLine } from './royalty';
+import { substancesYear } from './substances';
+import type { GameState, Gender, Person, Sexuality } from './types';
+import { conscriptionCheck, COUNTRIES, countryById } from './world';
+import { religionLabel } from './faiths';
 
 export interface NewLifeOptions {
   first?: string;
   last?: string;
   gender?: Gender;
   startYear?: number;
+  country?: string;
+  wealth?: 'poor' | 'average' | 'rich';
+  familySize?: 'small' | 'average' | 'huge';
+  royal?: boolean;
+  sexuality?: Sexuality;
+  /** Religion id, or 'none'. Undefined = inherited from family. */
+  religion?: string;
+  challenge?: string;
 }
 
 export function emptyState(year: number): GameState {
@@ -49,13 +65,69 @@ export function emptyState(year: number): GameState {
     eventHistory: {},
     alive: true,
     lineage: [],
+    country: COUNTRIES[0].id,
+    homeCountry: COUNTRIES[0].id,
+    countriesLived: [COUNTRIES[0].id],
+    sexuality: 'straight',
+    out: false,
+    politics: { activism: 0 },
+    military: null,
+    royal: null,
+    market: {},
+    marketChange: {},
+    portfolio: {},
+    will: null,
+    addictions: {},
+    milestones: {},
   };
+}
+
+/** Fill in fields added after a save was created. */
+export function migrate(g: GameState): GameState {
+  const base = emptyState(g.year);
+  for (const k of Object.keys(base) as (keyof GameState)[]) {
+    if (g[k] === undefined) (g as unknown as Record<string, unknown>)[k] = base[k];
+  }
+  if (!g.countriesLived.length) g.countriesLived = [g.country];
+  ensureMarket(g);
+  return g;
 }
 
 export function newGame(opts: NewLifeOptions = {}): GameState {
   const g = emptyState(opts.startYear ?? new Date().getFullYear());
-  const me = generateFamilyAndPlayer(g, opts);
-  introduce(g, `You were born ${me.gender === 'male' ? 'a boy' : me.gender === 'female' ? 'a girl' : ''} in ${pick(CITIES)}. Your name is ${fullName(me)}.`.replace('born  in', 'born in'));
+  const challenge = challengeById(opts.challenge);
+  const setup = challenge?.setup ?? {};
+  let countryId = opts.country ?? pick(COUNTRIES).id;
+  const royal = opts.royal || setup.royal;
+  if (royal && countryById(countryId).government !== 'monarchy') countryId = pick(COUNTRIES.filter((c) => c.government === 'monarchy')).id;
+  g.country = g.homeCountry = countryId;
+  g.countriesLived = [countryId];
+  const me = generateFamilyAndPlayer(g, {
+    first: opts.first,
+    last: opts.last,
+    gender: opts.gender,
+    wealth: setup.wealth ?? opts.wealth ?? (royal ? 'rich' : undefined),
+    size: setup.familySize ?? opts.familySize,
+  });
+  for (const p of Object.values(g.people)) p.country = countryId;
+  g.sexuality = opts.sexuality ?? randomSexuality();
+  if (opts.religion) me.religion = opts.religion === 'none' ? undefined : opts.religion;
+  g.religion = me.religion;
+  g.challenge = challenge?.id;
+  ensureMarket(g);
+  const country = countryById(countryId);
+  introduce(g, `You were born ${me.gender === 'male' ? 'a boy' : me.gender === 'female' ? 'a girl' : ''} in ${pick(country.cities)}, ${country.emoji} ${country.name}. Your name is ${fullName(me)}.`.replace('born  in', 'born in'));
+  if (royal) {
+    // The monarch is an elder: far up the tree for the Royal Flush challenge.
+    const elders = familyOf(g, me.id).filter((f) => isAlive(g.people[f.id]) && (challenge?.id === 'royal_flush' ? /^Great-grand/.test(f.label) || /^Grand(father|mother|parent)$/.test(f.label) : /^Grand(father|mother|parent)$/.test(f.label)));
+    const monarch: Person | undefined = elders.length ? g.people[pick(elders).id] : g.people[me.parentIds[0]];
+    if (monarch) {
+      makeRoyal(g, monarch, countryId);
+      say(g, `👑 You were born into the royal ${g.royal!.house}. You are ${royalTitle(g)} ${me.first}, #${successionLine(g).indexOf(me.id) + 1} in line to the throne.`);
+    }
+  }
+  if (g.religion) say(g, `🕊️ Your family raised you in ${religionLabel(g.religion)}.`);
+  if (challenge) say(g, `🏆 Challenge: ${challenge.name} — ${challenge.desc}`);
   return g;
 }
 
@@ -108,8 +180,8 @@ function ensureGuardian(g: GameState): void {
 function agePlayerStats(g: GameState): void {
   const age = playerAge(g);
   const d: Parameters<typeof adjust>[1] = { happiness: Math.round((55 - player(g).stats.happiness) * 0.08) + int(-3, 3) };
-  if (age > 45) d.health = -int(0, Math.min(6, Math.floor((age - 40) / 8) + 1));
-  else d.health = int(-2, 2);
+  if (age > 50) d.health = -int(0, Math.min(5, Math.floor((age - 45) / 10) + 1));
+  else d.health = age < 35 ? int(-1, 3) : int(-2, 2);
   if (age < 18) d.smarts = int(0, 2);
   if (age > 35) d.looks = -int(0, 2);
   else if (age >= 12 && age <= 20) d.looks = int(-2, 3);
@@ -125,16 +197,22 @@ export function ageUp(g: GameState): void {
   if (age === 18) say(g, `🎂 You're 18 — officially an adult.`);
   agePlayerStats(g);
   educationYear(g);
-  const income = careerYear(g) + luxuryYear(g) + fameYear(g);
+  marketYear(g);
+  const income = careerYear(g) + luxuryYear(g) + fameYear(g) + militaryYear(g) + politicsYear(g) + royaltyYear(g) + rentalYear(g);
   financesYear(g, income);
   illnessYear(g);
+  substancesYear(g);
   prisonYear(g);
   simulateFamilyYear(g);
   romanceYear(g);
   petsYear(g);
   hobbiesYear(g);
   ensureGuardian(g);
+  conscriptionCheck(g);
+  comingOutCheck(g);
   randomEvents(g);
+  trackMilestones(g);
+  checkChallenge(g);
   checkDeath(g);
 }
 
@@ -158,8 +236,13 @@ export function die(g: GameState, cause: string): void {
   g.alive = false;
   g.pending = [];
   const worth = netWorth(g);
-  g.lineage.push({ id: me.id, name: fullName(me), born: me.birthYear, died: g.year, netWorth: worth });
+  checkChallenge(g);
+  g.pending = [];
+  const ribbons = earnedRibbons(g);
+  g.ribbon = ribbons[0].id;
+  g.lineage.push({ id: me.id, name: fullName(me), born: me.birthYear, died: g.year, netWorth: worth, ribbon: g.ribbon });
   say(g, `⚰️ You died of ${cause} at age ${playerAge(g)}. Net worth: ${money(worth)}.`);
+  say(g, `${ribbons[0].emoji} Ribbon earned: ${ribbons[0].name} — ${ribbons[0].desc}`);
 }
 
 /** Living relatives who can carry on the family line. */
@@ -181,28 +264,8 @@ export function continueAs(g: GameState, heirId: string): void {
   if (!heir || !isAlive(heir) || g.alive) return;
   const heirLabel = kinLabel(g, heirId) ?? 'relative';
 
-  // Settle the estate: spouses, then children; a chosen non-child heir inherits a share too.
-  const estate = Math.max(0, netWorth(g));
-  const livingSpouses = old.spouseIds.filter((s) => g.people[s] && isAlive(g.people[s]));
-  const livingKids = old.childIds.filter((c) => g.people[c] && isAlive(g.people[c]));
-  let pool = estate;
-  if (livingSpouses.length) {
-    const spouseShare = livingKids.length ? estate / 3 : estate;
-    livingSpouses.forEach((s) => (g.people[s].wealth += spouseShare / livingSpouses.length));
-    pool -= spouseShare;
-  }
-  let heirShare = 0;
-  if (livingKids.length) {
-    const each = pool / livingKids.length;
-    livingKids.forEach((k) => {
-      if (k === heirId) heirShare += each;
-      else g.people[k].wealth += each;
-    });
-  }
-  if (!livingKids.includes(heirId)) {
-    const bonus = livingKids.length ? 0 : pool * ((g.relations[heirId]?.closeness ?? 0) >= 60 ? 0.5 : 0.25);
-    heirShare += bonus;
-  }
+  // Settle the estate according to the will (or default rules).
+  const { heirShare, charity } = distributeEstate(g, heirId);
 
   const ng = emptyState(g.year);
   ng.people = g.people;
@@ -216,6 +279,15 @@ export function continueAs(g: GameState, heirId: string): void {
   ng.pets = heir.parentIds.includes(old.id) ? g.pets : [];
   ng.fame.fame = Math.round(g.fame.fame * 0.3);
   ng.karma = 50;
+  ng.country = heir.country ?? g.homeCountry;
+  ng.homeCountry = g.homeCountry;
+  ng.countriesLived = [ng.country];
+  ng.sexuality = randomSexuality();
+  ng.religion = heir.religion;
+  ng.market = g.market;
+  ng.marketChange = g.marketChange;
+  // A royal house carries on if the heir is in the line of succession.
+  if (g.royal && (g.royal.monarchId === heirId || successionLine(g).includes(heirId))) ng.royal = { ...g.royal, approval: 60 };
 
   const age = ageOf(g, heir);
   // Reconstruct relationships from the family tree.
@@ -267,8 +339,14 @@ export function continueAs(g: GameState, heirId: string): void {
 
   say(ng, `🌱 Generation ${ng.generation}: You continue the family story as ${fullName(heir)}, age ${age} — the ${heirLabel.toLowerCase()} of ${fullName(old)}.`);
   if (heirShare > 0) say(ng, `💰 You inherited ${money(Math.round(heirShare))} from ${old.first}'s estate.`);
+  if (charity > 0) say(ng, `🤲 ${old.first}'s will left ${money(charity)} to charity.`);
+  if (ng.royal) say(ng, `👑 You are ${royalTitle(ng)} of the ${ng.royal.house}.`);
   ensureGuardian(ng);
   if (age > 0) say(ng, `🏠 ${describeHousehold(ng)}`);
   Object.assign(g, ng);
   delete g.deathCause;
+  delete g.challenge;
+  delete g.challengeDone;
+  delete g.ribbon;
+  if (age >= 13 && g.sexuality !== 'straight') say(g, `🏳️‍🌈 You identify as ${sexualityLabel(g.sexuality).toLowerCase()}.`);
 }

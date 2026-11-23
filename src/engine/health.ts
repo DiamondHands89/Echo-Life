@@ -1,5 +1,6 @@
 import { adjust, clamp, diminish, fullName, money, playerAge, player, relation, say, spend } from './core';
 import { createPerson } from './family';
+import { religionById } from './faiths';
 import { ask, defineHandler } from './prompts';
 import { chance, int, pick, random, uid } from './rng';
 import type { GameState, Illness } from './types';
@@ -27,7 +28,7 @@ export function illnessYear(g: GameState): void {
   // Untreated illnesses damage health.
   for (const ill of g.illnesses) {
     if (g.yearFlags[`treated:${ill.id}`]) continue;
-    const hit = ill.chronic ? Math.ceil(ill.severity / 2) : ill.severity;
+    const hit = ill.chronic ? (chance(0.6) ? Math.ceil(ill.severity / 3) : 0) : ill.severity;
     adjust(g, { health: -hit, happiness: -Math.ceil(ill.severity / 3) });
   }
   // Non-chronic illnesses can clear up by themselves.
@@ -165,7 +166,8 @@ export const ACTIVITIES: Activity[] = [
   {
     id: 'worship', label: 'Attend a place of worship', emoji: '🕊️', minAge: 0,
     run: (g) => {
-      simple('worship', '🕊️ You attended a service and felt at peace.', { happiness: 4 }, 2)(g);
+      const faith = religionById(g.religion);
+      simple('worship', faith ? `${faith.emoji} You attended ${faith.place} and felt at peace.` : '🕊️ You visited a quiet sanctuary and felt at peace.', { happiness: 4 }, 2)(g);
       g.karma = clamp(g.karma + 2);
     },
   },
@@ -190,7 +192,7 @@ export const ACTIVITIES: Activity[] = [
     id: 'lottery', label: 'Buy a lottery ticket', emoji: '🎟️', minAge: 18, cost: 10,
     run: (g) => {
       if (!spend(g, 10, 'a lottery ticket')) return;
-      useLottery(g);
+      playLottery(g);
     },
   },
   {
@@ -199,7 +201,7 @@ export const ACTIVITIES: Activity[] = [
   },
 ];
 
-function useLottery(g: GameState): void {
+function playLottery(g: GameState): void {
   const r = random();
   if (r < 0.00002) {
     const prize = int(5, 80) * 1_000_000;
@@ -240,10 +242,12 @@ defineHandler('health.casino', (g, c) => {
   }
   if (chance(0.46)) {
     g.money += bet;
+    g.addictions.gambling = clamp((g.addictions.gambling ?? 0) + 7);
     say(g, `🎰 You won ${money(bet)} at the casino!`);
     adjust(g, { happiness: 6 });
   } else {
     g.money -= bet;
+    g.addictions.gambling = clamp((g.addictions.gambling ?? 0) + 7);
     say(g, `🎰 You lost ${money(bet)} at the casino.`);
     adjust(g, { happiness: -5 });
   }

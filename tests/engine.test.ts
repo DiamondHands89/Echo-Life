@@ -67,6 +67,52 @@ function randomActions(g: GameState) {
       E.moveOut(g);
     }
     drain(g);
+    v2Action(g);
+    drain(g);
+  }
+}
+
+/** Exercise the v2 systems. */
+function v2Action(g: GameState) {
+  if (!g.alive || g.crime.prison) return;
+  const age = E.playerAge(g);
+  const r = random();
+  if (r < 0.05 && age >= 18) E.emigrate(g, pick(E.COUNTRIES).id);
+  else if (r < 0.12 && age >= 16) {
+    if (!g.politics.party && random() < 0.3) E.joinParty(g);
+    else if (g.politics.campaign) pick(E.CAMPAIGN_ACTIONS.filter((a) => a.id !== 'drop')).run(g);
+    else if (g.politics.office) pick(E.OFFICE_ACTIONS.filter((a) => a.id !== 'resign')).run(g);
+    else {
+      const ok = E.OFFICES.filter((o) => !E.officeEligibility(g, o));
+      if (ok.length && random() < 0.5) E.startCampaign(g, pick(ok).id);
+      else pick(E.ACTIVISM_ACTIONS).run(g);
+    }
+  } else if (r < 0.18 && age >= 18) {
+    if (!g.military) {
+      if (random() < 0.15) E.enlist(g, pick(E.BRANCHES).id, random() < 0.3);
+    } else pick([E.train, E.requestDeployment, E.requestPromotion, E.officerSchool, E.discharge])(g);
+  } else if (r < 0.26 && age >= 14) {
+    const s = pick(E.SECURITIES);
+    if (g.portfolio[s.id] && random() < 0.4) E.sellSecurity(g, s.id, random() < 0.5 ? 1 : 0.5);
+    else E.buySecurity(g, s.id, Math.max(0, g.money * 0.2));
+    const h = g.assets.find((a) => a.kind === 'house');
+    if (h && random() < 0.3) E.toggleRental(g, h.id);
+  } else if (r < 0.3 && age >= 25) {
+    const fam = E.familyOf(g, g.playerId).filter((f) => E.isAlive(g.people[f.id]));
+    E.writeWill(g, { mode: pick(['default', 'children', 'single', 'spousesChildren'] as const), beneficiaryId: fam.length ? pick(fam).id : undefined, charityPct: pick([0, 25, 50]) });
+  } else if (r < 0.36 && age >= 14) {
+    if (random() < 0.8) E.takeSubstance(g, pick(E.SUBSTANCES).id);
+    else pick([E.rehab, E.quitColdTurkey])(g);
+  } else if (r < 0.39 && age >= 21) {
+    const opt = pick(E.FERTILITY);
+    const ps = E.fertilityPartners(g);
+    E.fertilityTreatment(g, opt.id, ps.length ? pick(ps).id : undefined);
+  } else if (r < 0.42 && age >= 13) {
+    if (random() < 0.5) E.changeReligion(g, random() < 0.3 ? undefined : pick(E.RELIGIONS).id);
+    else if (g.sexuality !== 'straight') E.comeOut(g, random() < 0.5 ? 'all' : 'close');
+  } else if (r < 0.48 && g.royal) {
+    const acts = E.ROYAL_ACTIONS.filter((a) => !a.monarchOnly || E.isMonarch(g));
+    pick(acts).run(g);
   }
 }
 
@@ -108,6 +154,8 @@ describe('multiple partners', () => {
     E.player(g).stats.health = 100;
     E.player(g).stats.looks = 100;
     g.money = 1e6;
+    for (const r of Object.values(g.relations)) r.romance = undefined;
+    g.pending = [];
     return g;
   }
   function partner(g: GameState, openness = 100) {
@@ -126,11 +174,13 @@ describe('multiple partners', () => {
   it('asks how to handle an existing partner, and honest disclosure leads to consent', () => {
     const g = adult(7);
     const a = partner(g);
-    E.askOut(g, a.id);
+    for (let i = 0; i < 6 && g.relations[a.id].romance !== 'partner'; i++) E.askOut(g, a.id);
     expect(g.relations[a.id].romance).toBe('partner');
     const b = partner(g);
-    E.askOut(g, b.id);
-    answer(g, 'rel.disclose', 0); // be honest
+    for (let i = 0; i < 6 && g.relations[b.id]?.romance !== 'partner'; i++) {
+      E.askOut(g, b.id);
+      answer(g, 'rel.disclose', 0); // be honest
+    }
     expect(g.relations[a.id].knows).toBe(true);
     expect(g.relations[a.id].accepts).toBe(true);
     expect(E.partners(g).map((p) => p.id).sort()).toEqual([a.id, b.id].sort());
@@ -178,13 +228,74 @@ describe('multiple partners', () => {
   });
 });
 
+describe('v2 systems', () => {
+  it('royal births place the player in a line of succession in a monarchy', () => {
+    E.seed(11);
+    const g = E.newGame({ startYear: 2000, royal: true });
+    expect(g.royal).toBeTruthy();
+    expect(E.countryById(g.country).government).toBe('monarchy');
+    expect(E.successionLine(g)).toContain(g.playerId);
+    expect(E.royalTitle(g).length).toBeGreaterThan(0);
+  });
+
+  it('plural marriage becomes a non-legal ceremony where it is illegal', () => {
+    E.seed(12);
+    const g = E.newGame({ startYear: 1990, country: 'meridia' });
+    for (let i = 0; i < 26; i++) { E.ageUp(g); g.pending = []; }
+    g.alive = true;
+    g.money = 1e6;
+    const ids = [0, 1].map(() => {
+      const p = E.createPerson(g, { birthYear: g.year - 26, origin: 'met' });
+      Object.assign(E.relation(g, p.id), { romance: 'fiance', knows: true, accepts: true, closeness: 90 });
+      return p.id;
+    });
+    for (const id of ids) {
+      E.interactionsFor(g, id).find((x) => x.id === 'wedding')!.run(g, id);
+      E.resolvePrompt(g, g.pending.find((p) => p.eventId === 'rel.wedding')!.key, 0);
+    }
+    expect(g.relations[ids[0]].legal).toBe(true);
+    expect(g.relations[ids[1]].legal).toBe(false);
+  });
+
+  it('politics respects country minimum ages', () => {
+    E.seed(13);
+    const g = E.newGame({ startYear: 2000, country: 'meridia' });
+    for (let i = 0; i < 20; i++) { E.ageUp(g); g.pending = []; }
+    g.alive = true;
+    g.politics.highestOffice = 'senator';
+    expect(E.officeEligibility(g, E.officeById('leader'))).toMatch(/Minimum age/);
+  });
+
+  it('wills direct the estate to a chosen beneficiary', () => {
+    E.seed(14);
+    const g = E.newGame({ startYear: 1950 });
+    for (let i = 0; i < 30; i++) { E.ageUp(g); g.pending = []; }
+    g.alive = true;
+    const fam = E.familyOf(g, g.playerId).filter((f) => E.isAlive(g.people[f.id]));
+    const heir = fam[0].id;
+    const other = fam[1]?.id;
+    E.writeWill(g, { mode: 'single', beneficiaryId: heir, charityPct: 0 });
+    g.money = 100000;
+    const before = other ? g.people[other].wealth : 0;
+    const res = E.distributeEstate(g, heir);
+    expect(res.heirShare).toBeGreaterThan(90000);
+    if (other) expect(g.people[other].wealth).toBe(before);
+  });
+});
+
 describe('full-life simulation', () => {
   it('plays 150 random lives (with generational continuation) without crashing', () => {
     E.setPremium(true);
     let maxGen = 1;
     for (let s = 1; s <= 150; s++) {
       E.seed(s * 7919);
-      const g = E.newGame({ startYear: 1990 });
+      const g = E.newGame({
+        startYear: 1990,
+        royal: s % 7 === 0,
+        challenge: s % 5 === 0 ? pick(E.CHALLENGES).id : undefined,
+        familySize: pick(['small', 'average', 'huge'] as const),
+        wealth: pick(['poor', 'average', 'rich'] as const),
+      });
       let years = 0;
       while (years++ < 400) {
         randomActions(g);

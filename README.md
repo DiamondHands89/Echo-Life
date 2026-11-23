@@ -27,14 +27,26 @@ It's in the same genre as other life sims, with two big differences:
 | Relationships | Family, friends, best friends, enemies, flings, partners, fiancé(e)s, spouses, exes; dating app or family matchmaking; babies & adoption |
 | Education | Elementary → middle → high school, GED, university (16 majors), community college, trade school (10 trades), online/part-time certifications (12), graduate school (law, medicine, MBA, PhD, master's, pharmacy, vet) |
 | Careers | 59 jobs incl. part-time teen jobs, trades, certificate jobs, degree careers, talent careers; interviews, promotions, raises, layoffs, retirement & pension |
-| **Luxury careers (Premium)** | Business owner (9 business types; family can invest), organized crime, secret agent, assassin, pro athlete (6 sports), pro fighter (boxing/MMA/kickboxing) |
+| **Luxury careers (Premium)** | Business owner (9 business types; family can invest), organized crime, secret agent, assassin, pro athlete (6 sports), pro fighter (boxing/MMA/kickboxing), movie star (5 genres), music superstar (6 genres) |
 | Money & assets | Houses, cars, luxury goods, mortgages/loans, upkeep, appreciation, taxes, living costs |
 | Health & activities | Gym, running, meditation, library, doctor, therapy, spa, vacations, clubbing, volunteering, worship, plastic surgery, diets, lottery, casino; illnesses |
 | Random events | 26 choice-driven life events, many involving the extended family |
 | Crime & prison | 8 crimes, trials with lawyers (family can pay), prison life, gangs, appeals, parole, escapes, fugitives |
 | Fame & social media | Followers, viral posts, sponsorships, verification, fame tiers |
 | Pets & hobbies | 8 species, 20 hobbies with skill levels and competitions |
-| Generational play | When you die, continue as a child, grandchild, sibling, niece/nephew or cousin; the estate is settled and the family tree carries on |
+| Generational play | When you die, continue as a child, grandchild, sibling, niece/nephew or cousin; the estate is settled (by your will, if you wrote one) and the family tree carries on |
+| Countries & emigration (18+) | 8 fictional countries with their own laws: plural marriage legal or not, voting and drinking ages, cannabis, conscription, salaries, cost of living and taxes. Emigrate with visa odds; your extended family stays behind |
+| Politics (16+) | Parties, volunteering, protests, op-eds, voting at the national voting age; run for council, school board, mayor, regional legislator, parliament/congress, governor, senator and head of state, each with the country's minimum age. Campaigns (rallies, fundraisers, ads, debates, family canvassing), elections, approval, policies, scandals, re-election and term limits |
+| Military (18+) | Army, Navy, Air Force, Marines, Coast Guard; enlisted or officer ranks, deployments, medals, PTSD, officer school, promotion boards, desertion, veterans' benefits, a 20-year pension, and conscription in some countries |
+| Royalty | Be born into a royal house in a monarchy. The line of succession runs through your family tree; royal duties, approval, allowances, coronation, abdication, renouncing your title |
+| Investing (14+) | 10 securities (index fund, bonds, stocks, crypto) with booms and crashes; custodial account until 18; rent out houses you own |
+| Wills & prenups (25+) | Leave everything to one person, split among children, spouses and children, or donate to charity. Ask a fiancé(e) for a prenup to protect you in a divorce |
+| Identity | Sexuality shapes who you meet; come out to your extended family (each relative reacts individually); religions run through each side of the family; convert or leave your faith |
+| Substances (14+) | Alcohol, nicotine, cannabis, party drugs, opioids, plus gambling: dependence, addiction, overdoses, legality by country and age, rehab, quitting cold turkey |
+| Fertility | IVF with a partner, donor IVF for solo parents, surrogacy, twins |
+| Ribbons & challenges | A ribbon at every death (21 kinds), a trophy case across lives, and 9 challenges with scenario setups |
+| Custom scenarios | Choose country, family wealth, family size, royal birth, sexuality and religion when starting a life |
+| Paid extras | **Premium** (8 luxury careers), **Time Machine** (go back up to 5 years when you die), **God Mode** (edit stats, cure illness/addiction, reshape relationships) |
 
 ## Running it
 
@@ -50,18 +62,25 @@ Other scripts:
 npm test              # engine tests, including a fuzz test that plays 150 random lives
 npm run typecheck
 npm run sim           # print a full simulated life to the console
+npm run longevity     # lifespan under passive vs. careful play (balance check)
+npm run balance       # ribbon / milestone distribution across 200 random lives
+npm run lint
 ```
 
-## Premium / in-app purchases
+## In-app purchases
 
-Luxury careers sit behind a one-time **Echo Life Premium** unlock. Purchases are
-currently **stubbed** in `src/ui/purchases.ts`: the unlock button grants Premium
-without charging. To ship real payments:
+Three one-time unlocks: **Premium** (luxury careers), **Time Machine** and **God Mode**.
+Purchases are currently **stubbed** in `src/ui/purchases.ts`: the unlock buttons grant
+the feature without charging. To ship real payments:
 
-1. Create a non-consumable product `echo_life_premium` in App Store Connect and Google Play Console.
-2. Replace `purchasePremium()` / `restorePurchases()` with a billing SDK such as RevenueCat
+1. Create non-consumable products `echo_life_premium`, `echo_life_time_machine` and
+   `echo_life_god_mode` in App Store Connect and Google Play Console.
+2. Replace `purchase()` / `restorePurchases()` with a billing SDK such as RevenueCat
    (`react-native-purchases`). That requires a development build (`eas build`) rather than Expo Go.
 3. Set `PURCHASES_ARE_STUBBED = false`.
+
+Countries in the game are fictional, so their laws can be designed for gameplay
+without misrepresenting any real country's legal system.
 
 ## Project layout
 
@@ -72,7 +91,10 @@ src/engine/             Pure TypeScript game engine (no React), fully serializab
   family.ts             Family generation, kinship labels, yearly family simulation, estates
   relationships.ts      Friends, dating, multi-partner consent model, marriage, babies
   education.ts careers.ts assets.ts health.ts crime.ts lifestyle.ts luxury.ts events.ts
-  game.ts               New life, age-up loop, death, generational continuation
+  world.ts identity.ts substances.ts investing.ts military.ts politics.ts royalty.ts
+  legacy.ts             Wills, estates, ribbons, challenges
+  entitlements.ts godmode.ts
+  game.ts               New life & scenarios, age-up loop, death, generational continuation
   prompts.ts            Choice prompts stored as data and resolved through a handler registry
 src/ui/                 React Native UI (store, navigation, components, screens)
 tests/                  Vitest engine tests

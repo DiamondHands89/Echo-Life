@@ -1,6 +1,5 @@
 
 import * as E from '../src/engine';
-import { random } from '../src/engine/rng';
 (() => {
   E.seed(12345);
   const g = E.newGame({ startYear: 1990 });

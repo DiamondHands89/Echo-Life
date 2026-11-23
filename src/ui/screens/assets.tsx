@@ -1,5 +1,5 @@
 import {
-  buy, canMortgage, describeHousehold, money, moveOut, netWorth, ownsHome, playerAge, repair, sell, SHOP, type Asset,
+  buy, canMortgage, describeHousehold, money, moveOut, netWorth, ownsHome, playerAge, portfolioValue, repair, sell, SHOP, toggleRental, type Asset,
 } from '../../engine';
 import { Bar, Info, Row, Screen, Section, useChoice } from '../components';
 import { useNav } from '../nav';
@@ -16,7 +16,9 @@ export function AssetsScreen() {
   return (
     <Screen title="Assets">
       <Section title="Finances">
-        <Row emoji="💵" title={`Bank: ${money(g.money)}`} subtitle={`Net worth: ${money(netWorth(g))}${g.education.studentLoans ? ` · Student loans ${money(g.education.studentLoans)}` : ''}`} last />
+        <Row emoji="💵" title={`Bank: ${money(g.money)}`} subtitle={`Net worth: ${money(netWorth(g))}${g.education.studentLoans ? ` · Student loans ${money(g.education.studentLoans)}` : ''}`} />
+        <Row emoji="📈" title="Investments" subtitle={age < 14 ? 'Available at 14' : `Portfolio: ${money(portfolioValue(g))}`} disabled={age < 14} onPress={() => nav.push({ name: 'investments' })} />
+        <Row emoji="📜" title="Will & estate" subtitle={age < 25 ? 'Available at 25' : g.will ? `Will written in ${g.will.writtenYear}` : 'No will yet'} disabled={age < 25} onPress={() => nav.push({ name: 'will' })} last />
       </Section>
 
       <Section title="Home" note={describeHousehold(g)}>
@@ -35,12 +37,13 @@ export function AssetsScreen() {
             <Row
               emoji={KIND_EMOJI[a.kind]}
               title={a.name}
-              subtitle={`Worth ${money(a.value)}${a.loan ? ` · Loan ${money(a.loan)}` : ''} · Upkeep ${money(a.upkeep)}/yr`}
+              subtitle={`Worth ${money(a.value)}${a.loan ? ` · Loan ${money(a.loan)}` : ''} · Upkeep ${money(a.upkeep)}/yr${a.rented ? ' · 🔑 Rented out' : ''}`}
               last={i === g.assets.length - 1}
               onPress={() => choice({
                 title: a.name,
                 body: `Condition: ${a.condition}%. Bought in ${a.boughtYear} for ${money(a.purchasePrice)}.`,
                 options: [
+                  ...(a.kind === 'house' ? [{ label: a.rented ? 'Stop renting it out' : 'Rent it out to tenants', onPick: () => store.act((gg) => toggleRental(gg, a.id)) }] : []),
                   { label: 'Repair / renovate', onPick: () => store.act((gg) => repair(gg, a.id)), disabled: a.condition >= 100 },
                   { label: `Sell (≈ ${money(a.value - (a.loan ?? 0))})`, onPick: () => store.act((gg) => sell(gg, a.id)) },
                 ],
@@ -48,7 +51,7 @@ export function AssetsScreen() {
             />
             <View style={{ paddingHorizontal: 54, paddingBottom: 8, marginTop: -6 }}><Bar value={a.condition} compact /></View>
           </View>
-        )) : <Info>You don't own anything yet.</Info>}
+        )) : <Info>{"You don't own anything yet."}</Info>}
       </Section>
 
       <Section title="Shop">

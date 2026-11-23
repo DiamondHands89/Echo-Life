@@ -20,7 +20,7 @@ const NEUTRAL = [
 const LAST = [
   'Okafor', 'Rivera', 'Nakamura', 'Thompson', 'Haddad', 'Kowalski', 'Mensah', 'Delgado', 'Chen', 'Patel',
   'Novak', 'Brennan', 'Castillo', 'Adeyemi', 'Lindqvist', 'Moreau', 'Rossi', 'Kim', 'Hassan', 'Silva',
-  'Johansson', 'Ivanova', 'Walker', 'Bianchi', 'Fernandes', 'Osei', 'Tanaka', 'Mbeki', 'Romero', 'Kaur',
+  'Johansson', 'Varga', 'Walker', 'Bianchi', 'Fernandes', 'Osei', 'Tanaka', 'Mbeki', 'Romero', 'Kaur',
   'Abara', 'Vasquez', 'Petrov', 'Quinlan', 'Achebe', 'Dubois', 'Nguyen', 'Herrera', 'Sato', 'Morrison',
   'Ward', 'Fischer', 'Bello', 'Santos', 'Holloway', 'Reyes', 'Blackwood', 'Ferreira', 'Diallo', 'Laurent',
 ];

@@ -1,5 +1,6 @@
 import { adjust, clamp, isAlive, money, playerAge, say } from './core';
 import { kinLabel } from './family';
+import { currentCountry } from './world';
 import { chance, int, normal, pick, uid } from './rng';
 import type { Asset, GameState } from './types';
 
@@ -112,7 +113,7 @@ export function repair(g: GameState, assetId: string): void {
 }
 
 export function ownsHome(g: GameState): boolean {
-  return g.assets.some((a) => a.kind === 'house');
+  return g.assets.some((a) => a.kind === 'house' && !a.rented);
 }
 
 /** Moving out of / back into the extended family household. */
@@ -185,7 +186,8 @@ export function taxOn(income: number): number {
 /** Yearly finances: income after tax, expenses, asset value & loans. */
 export function financesYear(g: GameState, grossIncome: number): void {
   const age = playerAge(g);
-  const tax = taxOn(grossIncome);
+  const country = currentCountry(g);
+  const tax = Math.round(taxOn(grossIncome) * country.taxMult);
   let net = grossIncome - tax;
 
   let expenses = 0;
@@ -195,8 +197,8 @@ export function financesYear(g: GameState, grossIncome: number): void {
       // The extended family carries you when you have no income; otherwise you chip in.
       if (grossIncome > 0) expenses += Math.min(4000, Math.round(grossIncome * 0.1)) + 3000;
     } else {
-      if (!ownsHome(g)) expenses += Math.round(normal(student ? 9000 : 14000, 2000, 7000, 24000));
-      expenses += 5000; // food, phone, basics
+      if (!ownsHome(g)) expenses += Math.round(normal(student ? 9000 : 14000, 2000, 7000, 24000) * country.costMult);
+      expenses += Math.round(5000 * country.costMult); // food, phone, basics
     }
   }
   const dependents = Object.entries(g.relations).filter(([id]) => {

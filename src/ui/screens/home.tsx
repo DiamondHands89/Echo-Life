@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ageUp, fullName, inPrison, jobTitle, money, playerAge, player, programById } from '../../engine';
+import { ageUp, currentCountry, fullName, inPrison, jobTitle, money, playerAge, player, programById, rankName, royalTitle, officeTitle } from '../../engine';
 import { avatar } from '../avatar';
 import { Bar } from '../components';
 import { useNav, type Route } from '../nav';
@@ -19,7 +19,9 @@ export function HomeScreen() {
   const prison = inPrison(g);
   const role = prison
     ? `⛓️ Inmate · ${g.crime.prison!.yearsLeft} yr left`
-    : jobTitle(g) ?? (g.education.enrolled ? programById(g.education.enrolled.programId)?.name : g.retired ? 'Retired' : age < 5 ? 'Toddler' : 'Unemployed');
+    : g.military ? `🎖️ ${rankName(g.military)}`
+    : g.politics.office ? `🏛️ ${officeTitle(g, g.politics.office.id)}`
+    : jobTitle(g) ?? (g.royal && playerAge(g) < 18 ? `👑 ${royalTitle(g)}` : null) ?? (g.education.enrolled ? programById(g.education.enrolled.programId)?.name : g.retired ? 'Retired' : age < 5 ? 'Toddler' : 'Unemployed');
 
   const tabs: { label: string; emoji: string; route: Route }[] = [
     { label: prison ? 'Prison' : age < 18 ? 'School' : 'Career', emoji: prison ? '⛓️' : age < 18 ? '🎒' : '💼', route: { name: prison ? 'activities' : 'occupation' } },
@@ -33,12 +35,12 @@ export function HomeScreen() {
       <View style={[styles.top, { backgroundColor: t.card, borderBottomColor: t.border }]}>
         <Text style={styles.avatar}>{avatar(me, age)}</Text>
         <View style={styles.flex}>
-          <Text style={[styles.name, { color: t.text }]} numberOfLines={1}>{fullName(me)}</Text>
+          <Text style={[styles.name, { color: t.text }]} numberOfLines={1}>{g.royal ? `${royalTitle(g)} ` : ''}{fullName(me)}</Text>
           <Text style={[styles.sub, { color: t.sub }]} numberOfLines={1}>{role}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <Text style={[styles.money, { color: g.money < 0 ? t.danger : t.success }]}>{money(g.money)}</Text>
-          <Text style={[styles.sub, { color: t.sub }]}>Age {age} · Gen {g.generation}</Text>
+          <Text style={[styles.sub, { color: t.sub }]}>{currentCountry(g).emoji} Age {age} · Gen {g.generation}</Text>
         </View>
         <Pressable onPress={() => nav.push({ name: 'profile' })} hitSlop={10} style={{ marginLeft: 12 }} accessibilityRole="button" accessibilityLabel="Menu">
           <Text style={{ fontSize: 24, color: t.text }}>☰</Text>
@@ -72,7 +74,7 @@ export function HomeScreen() {
       <View style={[styles.tabs, { backgroundColor: t.card, borderTopColor: t.border, paddingBottom: insets.bottom + 8 }]}>
         {tabs.slice(0, 2).map((tab) => <Tab key={tab.label} {...tab} onPress={() => nav.push(tab.route)} />)}
         <Pressable
-          onPress={() => store.act(ageUp, { silent: true })}
+          onPress={() => store.ageUp(ageUp)}
           style={({ pressed }) => [styles.ageBtn, { backgroundColor: t.accent, transform: [{ scale: pressed ? 0.94 : 1 }] }]}
           accessibilityRole="button"
           accessibilityLabel="Age up one year"

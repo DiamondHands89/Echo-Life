@@ -1,22 +1,22 @@
 // Premium "luxury" side careers: business owner, organized crime, spy,
 // assassin, pro athlete and pro fighter. Gated behind the premium entitlement.
 
-import { adjust, clamp, diminish, fullName, isAlive, money, playerAge, player, say, spend } from './core';
+import { adjust, clamp, diminish, isAlive, money, playerAge, player, say, spend } from './core';
 import { arrest } from './crime';
 import { familyOf } from './family';
 import { CITIES } from './names';
 import { ask, defineHandler } from './prompts';
 import { chance, int, normal, pick } from './rng';
 import type { GameState, LuxuryState } from './types';
+import { hasEntitlement, setEntitlement } from './entitlements';
 
 // ------------------------------------------------------------- entitlement
 
-let premium = false;
 export function setPremium(v: boolean): void {
-  premium = v;
+  setEntitlement('premium', v);
 }
 export function hasPremium(): boolean {
-  return premium;
+  return hasEntitlement('premium');
 }
 
 // ------------------------------------------------------------------ model
@@ -728,15 +728,223 @@ defineHandler('lux.fight', (g, c) => {
   if (d.wins + d.losses >= 30 && d.belt && ls.rank < 5) ls.rank = 5;
 });
 
+// ------------------------------------------------------------- movie star
+
+const GENRES = [
+  { id: 'action', label: 'Action' },
+  { id: 'drama', label: 'Drama' },
+  { id: 'comedy', label: 'Comedy' },
+  { id: 'horror', label: 'Horror' },
+  { id: 'scifi', label: 'Sci-Fi' },
+];
+
+const movie: LuxuryPath = {
+  id: 'movie',
+  name: 'Movie Star',
+  emoji: '🎬',
+  desc: 'Audition, land roles, walk red carpets, and chase an award.',
+  variants: GENRES,
+  ranks: ['Extra', 'Bit Part Actor', 'Supporting Actor', 'Leading Actor', 'A-Lister', 'Hollywood Legend'],
+  requirement: (g) => {
+    if (playerAge(g) < 16) return 'Must be 16+';
+    if (player(g).stats.looks < 45) return 'Needs 45+ looks';
+    return null;
+  },
+  start: (g, ls) => {
+    ls.name = `${player(g).first} ${player(g).last}`;
+    ls.data = { acting: Math.round(20 + player(g).stats.looks / 5), films: 0, awards: 0, lastPay: 0 };
+    say(g, `🎬 You signed with a talent agency, specializing in ${GENRES.find((x) => x.id === ls.variant)!.label.toLowerCase()}.`);
+    return true;
+  },
+  actions: (g, ls) => [
+    {
+      id: 'audition', label: 'Audition for a role',
+      run: () => ask(g, 'lux.audition', 'Auditions', 'Your agent has three scripts:', [
+        'Commercial / bit part',
+        'Supporting role in a studio film',
+        ls.rank >= 2 ? 'Lead in a blockbuster' : 'Lead in a blockbuster (long shot)',
+        'Pass',
+      ]),
+    },
+    {
+      id: 'classes', label: 'Take acting classes',
+      run: () => {
+        const k = diminish(g, 'mov:class', 3);
+        if (!k) return say(g, `Your acting coach says you need to rest.`);
+        if (!spend(g, 1500, 'acting classes')) return;
+        ls.data.acting = clamp(ls.data.acting + Math.round(7 * k));
+        say(g, `🎭 Your acting skill is now ${ls.data.acting}.`);
+      },
+    },
+    {
+      id: 'carpet', label: 'Walk a red carpet',
+      run: () => {
+        if (!diminish(g, 'mov:carpet', 2)) return say(g, `You're all red-carpeted out this year.`);
+        g.fame.fame = clamp(g.fame.fame + int(2, 5) + ls.rank);
+        if (chance(0.12)) {
+          adjust(g, { happiness: -4 });
+          say(g, `👗 Fashion critics savaged your outfit.`);
+        } else say(g, `✨ Cameras flashed as you walked the red carpet.`);
+      },
+    },
+    { id: 'retire', label: 'Retire from acting', run: () => endPath(g, `🎬 You retired from acting after ${ls.data.films} films.`) },
+  ],
+  year: (g, ls) => {
+    const pay = ls.data.lastPay;
+    ls.data.lastPay = 0;
+    if (ls.data.films > 0 && ls.rank >= 3 && chance(0.04 + ls.data.acting / 1000)) {
+      ls.data.awards++;
+      g.fame.fame = clamp(g.fame.fame + 10);
+      g.milestones.awards = (g.milestones.awards ?? 0) + 1;
+      say(g, `🏆 You won Best ${pick(['Actor', 'Performance', 'Leading Role'])} at the Golden Reel Awards!`);
+      adjust(g, { happiness: 20 });
+    }
+    if (g.fame.fame > 50 && chance(0.06)) say(g, pick([`📰 Tabloids invented a feud between you and a co-star.`, `📸 Paparazzi camped outside your home.`]));
+    return pay;
+  },
+  status: (g, ls) => [`${GENRES.find((x) => x.id === ls.variant)!.label} actor`, `Status: ${rankName(ls)}`, `Films: ${ls.data.films} · Awards: ${ls.data.awards}`, `Acting skill: ${ls.data.acting} · Fame: ${Math.round(g.fame.fame)}`],
+};
+
+defineHandler('lux.audition', (g, c) => {
+  const ls = g.luxury;
+  if (!ls || ls.pathId !== 'movie' || c > 2) return;
+  if (!diminish(g, 'mov:aud', 3)) return say(g, `Casting directors have seen enough of you this year.`);
+  const p = [0.65, 0.4, 0.15][c] + (ls.data.acting - 40) / 150 + (player(g).stats.looks - 50) / 300 + ls.rank * 0.06 + g.fame.fame / 400;
+  if (chance(clamp(p, 0.03, 0.95))) {
+    const pay = Math.round([8000, 120000, 1500000][c] * (1 + ls.rank * 0.8) * (1 + g.fame.fame / 60));
+    ls.data.lastPay += pay;
+    ls.data.films++;
+    gainXp(g, ls, [15, 40, 90][c]);
+    g.fame.fame = clamp(g.fame.fame + [1, 4, 12][c]);
+    const title = `${pick(['The Last', 'Midnight', 'Broken', 'Golden', 'Silent', 'Wild'])} ${pick(['Horizon', 'Promise', 'City', 'Heart', 'Signal', 'Kingdom'])}`;
+    say(g, `🎬 You were cast in "${title}"! You'll earn ${money(pay)}.`);
+    if (c === 2 && chance(0.3)) say(g, `🍿 "${title}" became a box-office smash.`);
+  } else {
+    say(g, `🙅 You didn't get the part.`);
+    adjust(g, { happiness: -3 });
+  }
+});
+
+// ---------------------------------------------------------- music superstar
+
+const MUSIC_GENRES = [
+  { id: 'pop', label: 'Pop' },
+  { id: 'hiphop', label: 'Hip-Hop' },
+  { id: 'rock', label: 'Rock' },
+  { id: 'country', label: 'Country' },
+  { id: 'rnb', label: 'R&B' },
+  { id: 'edm', label: 'Electronic' },
+];
+
+const music: LuxuryPath = {
+  id: 'music',
+  name: 'Music Superstar',
+  emoji: '🎤',
+  desc: 'Write songs, drop albums, sell out stadiums.',
+  variants: MUSIC_GENRES,
+  ranks: ['Open-Mic Hopeful', 'Indie Artist', 'Signed Artist', 'Chart Topper', 'Headliner', 'Icon'],
+  requirement: (g) => {
+    if (playerAge(g) < 14) return 'Must be 14+';
+    const skill = Math.max(g.hobbies.singing ?? 0, g.hobbies.guitar ?? 0, g.hobbies.piano ?? 0);
+    if (skill < 30) return 'Needs singing, guitar or piano skill 30+ (Hobbies)';
+    return null;
+  },
+  start: (g, ls) => {
+    const skill = Math.max(g.hobbies.singing ?? 0, g.hobbies.guitar ?? 0, g.hobbies.piano ?? 0);
+    ls.name = `${player(g).first}${chance(0.4) ? ` ${pick(['Nova', 'Blaze', 'Echo', 'Vega', 'Rain'])}` : ''}`;
+    ls.data = { talent: skill, songs: 0, albums: 0, hits: 0, label: 0, royalties: 0 };
+    say(g, `🎤 You started performing as ${ls.name}.`);
+    return true;
+  },
+  actions: (g, ls) => [
+    {
+      id: 'write', label: 'Write songs',
+      run: () => {
+        const k = diminish(g, 'mus:write', 3);
+        if (!k) return say(g, `Writer's block. Try again next year.`);
+        ls.data.songs += int(1, 4);
+        ls.data.talent = clamp(ls.data.talent + Math.round(4 * k));
+        say(g, `✍️ You wrote new songs. You have ${ls.data.songs} unreleased tracks.`);
+      },
+    },
+    {
+      id: 'single', label: 'Release a single',
+      run: () => {
+        if (ls.data.songs < 1) return say(g, `Write some songs first.`);
+        if (!diminish(g, 'mus:single', 3)) return say(g, `Your label says to space out releases.`);
+        ls.data.songs--;
+        releaseTrack(g, ls, false);
+      },
+    },
+    {
+      id: 'album', label: 'Release an album',
+      run: () => {
+        if (ls.data.songs < 8) return say(g, `You need at least 8 songs for an album (you have ${ls.data.songs}).`);
+        if (!diminish(g, 'mus:album', 1)) return say(g, `One album a year is plenty.`);
+        ls.data.songs -= 8;
+        ls.data.albums++;
+        releaseTrack(g, ls, true);
+      },
+    },
+    {
+      id: 'tour', label: 'Go on tour',
+      run: () => {
+        if (!diminish(g, 'mus:tour', 1)) return say(g, `You're already touring this year.`);
+        if (g.fame.fame < 10) return say(g, `Nobody would come yet. Build some fame first.`);
+        const take = Math.round(g.fame.fame * g.fame.fame * 120 * (1 + ls.rank));
+        g.money += take;
+        adjust(g, { health: -4, happiness: 6 });
+        gainXp(g, ls, 20);
+        say(g, `🎸 Your ${['club', 'theater', 'arena', 'stadium'][Math.min(3, ls.rank)]} tour grossed ${money(take)}.`);
+      },
+    },
+    {
+      id: 'sign', label: ls.data.label ? 'Renegotiate your record deal' : 'Pitch to record labels',
+      run: () => {
+        if (!diminish(g, 'mus:sign', 1)) return say(g, `Labels won't take another meeting this year.`);
+        if (chance(clamp(0.2 + ls.data.talent / 200 + g.fame.fame / 150))) {
+          const adv = Math.round(25000 * Math.pow(2.5, ls.rank));
+          g.money += adv;
+          ls.data.label = 1;
+          say(g, `✍️ You signed a record deal with a ${money(adv)} advance!`);
+        } else say(g, `🙅 The labels passed.`);
+      },
+    },
+    { id: 'retire', label: 'Retire from music', run: () => endPath(g, `🎤 You retired from music after ${ls.data.albums} albums and ${ls.data.hits} hits.`) },
+  ],
+  year: (g, ls) => {
+    const roy = ls.data.royalties;
+    ls.data.royalties = Math.round(roy * 0.7);
+    if (roy > 0) say(g, `💿 Your music earned ${money(roy)} in royalties and streams.`);
+    return roy;
+  },
+  status: (g, ls) => [`${ls.name} · ${MUSIC_GENRES.find((x) => x.id === ls.variant)!.label}`, `Status: ${rankName(ls)}${ls.data.label ? ' · Signed' : ' · Independent'}`, `Albums: ${ls.data.albums} · Hits: ${ls.data.hits} · Unreleased songs: ${ls.data.songs}`, `Talent: ${ls.data.talent} · Fame: ${Math.round(g.fame.fame)}`],
+};
+
+function releaseTrack(g: GameState, ls: LuxuryState, album: boolean): void {
+  const quality = ls.data.talent * 0.6 + normal(20, 15) + (ls.data.label ? 10 : 0) + g.fame.fame * 0.2;
+  const hit = quality > 70 && chance(0.4);
+  const streams = Math.round(Math.max(500, quality * quality * (album ? 900 : 300) * (1 + g.fame.fame / 25)));
+  const earn = Math.round(streams * 0.004 * (ls.data.label ? 0.6 : 1));
+  ls.data.royalties += earn;
+  gainXp(g, ls, album ? 50 : 15);
+  g.fame.fame = clamp(g.fame.fame + (hit ? 8 : quality > 50 ? 2 : 0.5) * (album ? 1.5 : 1));
+  if (hit) {
+    ls.data.hits++;
+    g.milestones.hits = (g.milestones.hits ?? 0) + 1;
+    say(g, `🔥 Your ${album ? 'album' : 'single'} "${pick(['Neon', 'Velvet', 'Paper', 'Gold', 'Lonely', 'Electric'])} ${pick(['Hearts', 'Summer', 'Ghosts', 'Skyline', 'Lies', 'Dreams'])}" hit #1 on the charts!`);
+  } else say(g, `🎧 Your ${album ? 'album' : 'single'} got ${streams.toLocaleString('en-US')} streams.`);
+}
+
 // --------------------------------------------------------------- registry
 
-export const LUXURY_PATHS: LuxuryPath[] = [business, mob, spy, assassin, athlete, fighter];
+export const LUXURY_PATHS: LuxuryPath[] = [business, mob, spy, assassin, athlete, fighter, movie, music];
 export const pathById = (id: string) => LUXURY_PATHS.find((p) => p.id === id);
 
 export function startLuxury(g: GameState, pathId: string, variant: string): void {
   const path = pathById(pathId);
   if (!path) return;
-  if (!premium) {
+  if (!hasPremium()) {
     say(g, `🔒 ${path.name} is a Premium career. Unlock Premium to play it.`);
     return;
   }
@@ -771,4 +979,3 @@ export function luxuryFameBonus(g: GameState): void {
   }
 }
 
-export { fullName };

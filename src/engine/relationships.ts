@@ -8,9 +8,11 @@
 
 import { adjust, ageOf, bump, cap, clamp, diminish, fullName, isAlive, money, playerAge, player, pronoun, relation, say, spend } from './core';
 import { createPerson, familyOf, kinLabel, marry, unmarry } from './family';
-import { ask, defineHandler, notice } from './prompts';
+import { ask, defineHandler } from './prompts';
 import { chance, int, pick } from './rng';
-import type { GameState, Gender, Person, Relation } from './types';
+import type { GameState, Person, Relation } from './types';
+import { candidateGender } from './identity';
+import { pluralMarriageLegal } from './world';
 
 export const ACTIVE_ROMANCE = ['partner', 'fiance', 'spouse'] as const;
 
@@ -297,6 +299,7 @@ export function interactionsFor(g: GameState, id: string): Interaction[] {
     if (!r.accepts || !r.knows) list.push({ id: 'open', label: otherPartners(g, id).length ? 'Talk about your other partners' : 'Ask about an open relationship', run: askToOpen });
     if (r.romance === 'partner' && myAge >= 18) list.push({ id: 'propose', label: 'Propose 💍', run: propose });
     if (r.romance === 'fiance') list.push({ id: 'wedding', label: 'Plan the wedding', run: planWedding });
+    if (r.romance === 'fiance' && myAge >= 25 && !r.prenup) list.push({ id: 'prenup', label: 'Ask for a prenup', run: askPrenup });
     if (!r.household) list.push({ id: 'movein', label: 'Move in together', run: moveInTogether });
     list.push({ id: 'end', label: r.romance === 'spouse' ? 'Divorce' : 'Break up', run: endRelationship });
   }
@@ -376,6 +379,8 @@ function finishAskOut(g: GameState, id: string, mode: 'none' | 'open' | 'secret'
     return;
   }
   r.romance = 'partner';
+  g.milestones.partnersEver = (g.milestones.partnersEver ?? 0) + 1;
+  g.milestones.maxPartners = Math.max(g.milestones.maxPartners ?? 0, partners(g).length + 1);
   r.knows = mode !== 'secret';
   r.accepts = mode === 'open' ? true : chance(p.openness / 100);
   r.social = undefined;
@@ -397,7 +402,7 @@ export function findDates(g: GameState, source: 'app' | 'family' = 'app'): void 
     return;
   }
   const cands = [0, 1, 2].map(() => {
-    const gender: Gender = pick(['male', 'female', 'female', 'male', 'nonbinary']);
+    const gender = candidateGender(g);
     return createPerson(g, { birthYear: g.year - clamp(age + int(-7, 7), 18, 90), gender, origin: 'met' });
   });
   // Candidates are created up front; any not chosen are removed again.
@@ -495,10 +500,34 @@ defineHandler('rel.exclusive', (g, c, ctx) => {
   say(g, `💍 You're engaged to ${g.people[id].first} and exclusive.`);
 });
 
+function askPrenup(g: GameState, id: string): void {
+  const p = g.people[id];
+  const r = relation(g, id);
+  if (!diminish(g, `prenup:${id}`, 1)) {
+    say(g, `You already brought up a prenup with ${p.first} this year.`);
+    return;
+  }
+  const richer = g.money > p.wealth * 2;
+  if (chance(clamp(0.35 + r.closeness / 200 + (richer ? 0 : 0.2)))) {
+    r.prenup = true;
+    say(g, `📜 ${p.first} signed a prenup.`);
+  } else {
+    bump(g, id, -12);
+    say(g, `😤 ${p.first} was offended you asked for a prenup and refused to sign.`);
+  }
+}
+
+/** Will a new wedding be legally recognized in the current country? */
+export function nextMarriageLegal(g: GameState): boolean {
+  return pluralMarriageLegal(g) || !spouses(g).some((s) => g.relations[s.id].legal !== false);
+}
+
 function planWedding(g: GameState, id: string): void {
   const p = g.people[id];
   const objecting = spouses(g).filter((s) => !(g.relations[s.id].knows && g.relations[s.id].accepts));
-  const warn = objecting.length ? `\n\n⚠️ ${objecting.map((s) => s.first).join(' and ')} hasn't agreed to you taking another spouse.` : '';
+  let warn = objecting.length ? `\n\n⚠️ ${objecting.map((s) => s.first).join(' and ')} hasn't agreed to you taking another spouse.` : '';
+  if (!nextMarriageLegal(g)) warn += `\n\n⚖️ Plural marriage isn't legal here, so this will be a commitment ceremony without legal recognition.`;
+  if (r_prenupNote(g, id)) warn += `\n\n📜 A prenup is in place.`;
   ask(g, 'rel.wedding', 'Wedding', `How will you marry ${p.first}?${warn}`, ['Courthouse ($150)', 'Backyard family wedding ($6,000)', 'Grand wedding ($45,000)', 'Not yet'], { id });
 }
 
@@ -518,14 +547,24 @@ defineHandler('rel.wedding', (g, c, ctx) => {
   }
   const r = relation(g, id);
   r.romance = 'spouse';
+  r.legal = nextMarriageLegalExcept(g, id);
   marry(player(g), p);
+  g.milestones.maxSpouses = Math.max(g.milestones.maxSpouses ?? 0, spouses(g).length);
   adjust(g, { happiness: [8, 14, 18][c] });
   bump(g, id, 12);
   // The extended family turns out for the wedding.
   const fam = familyOf(g, g.playerId).filter((f) => alive(g, f.id) && f.degree <= 3);
   for (const f of fam) bump(g, f.id, c === 0 ? -2 : int(2, 6));
-  say(g, `💒 You married ${fullName(p)}${c === 0 ? ' at the courthouse' : c === 1 ? ' in a backyard ceremony' : ' in a lavish ceremony'}.${c > 0 && fam.length ? ` ${fam.length} relatives attended.` : ''}`);
+  say(g, `💒 You ${r.legal ? 'married' : 'had a commitment ceremony with'} ${fullName(p)}${c === 0 ? ' at the courthouse' : c === 1 ? ' in a backyard ceremony' : ' in a lavish ceremony'}.${c > 0 && fam.length ? ` ${fam.length} relatives attended.` : ''}`);
 });
+
+function r_prenupNote(g: GameState, id: string): boolean {
+  return !!g.relations[id]?.prenup;
+}
+
+function nextMarriageLegalExcept(g: GameState, id: string): boolean {
+  return pluralMarriageLegal(g) || !spouses(g).some((s) => s.id !== id && g.relations[s.id].legal !== false);
+}
 
 function moveInTogether(g: GameState, id: string): void {
   const p = g.people[id];
@@ -565,7 +604,8 @@ export function endRelationship(g: GameState, id: string, quiet = false): void {
   bump(g, id, -30);
   if (wasSpouse) {
     unmarry(player(g), p);
-    const settlement = g.money > 0 ? Math.round(g.money * 0.35) : 0;
+    const settlement = g.money > 0 && !r.prenup && r.legal !== false ? Math.round(g.money * 0.35) : 0;
+    if (r.prenup) say(g, `📜 Your prenup protected your money.`);
     g.money -= settlement;
     say(g, `📄 You divorced ${p.first}.${settlement ? ` The settlement cost you ${money(settlement)}.` : ''}`);
     adjust(g, { happiness: -10 });
@@ -624,7 +664,7 @@ export function adopt(g: GameState): void {
   adjust(g, { happiness: 12 });
 }
 
-function deliver(g: GameState, partnerId: string): void {
+function deliver(g: GameState, partnerId: string, method?: string, twin = false): void {
   const partner = g.people[partnerId];
   const parents = partner ? [g.playerId, partnerId] : [g.playerId];
   const child = createPerson(g, { birthYear: g.year, parentIds: parents, last: player(g).last });
@@ -633,7 +673,11 @@ function deliver(g: GameState, partnerId: string): void {
   r.closeness = int(80, 100);
   r.household = true;
   adjust(g, { happiness: 15 });
-  say(g, `👶 ${partner ? `You and ${partner.first}` : 'You'} welcomed a baby ${child.gender === 'male' ? 'boy' : child.gender === 'female' ? 'girl' : ''}, ${child.first}!`);
+  g.milestones.children = (g.milestones.children ?? 0) + 1;
+  const how = method === 'surrogate' ? ' via surrogate' : method === 'ivf' ? ' through IVF' : '';
+  say(g, twin
+    ? `👶 ...and a twin! Welcome, ${child.first}!`
+    : `👶 ${partner ? `You and ${partner.first}` : 'You'} welcomed a baby ${child.gender === 'male' ? 'boy' : child.gender === 'female' ? 'girl' : ''}${how}, ${child.first}!`);
   // Grandparents, aunts and uncles are thrilled.
   for (const f of familyOf(g, g.playerId)) if (f.degree <= 2 && alive(g, f.id)) bump(g, f.id, 3);
 }
@@ -644,7 +688,8 @@ export function romanceYear(g: GameState): void {
   for (const preg of [...g.pregnancies]) {
     if (preg.dueYear <= g.year) {
       g.pregnancies = g.pregnancies.filter((x) => x !== preg);
-      deliver(g, preg.partnerId);
+      deliver(g, preg.partnerId, preg.method);
+      if (preg.twins) deliver(g, preg.partnerId, preg.method, true);
     }
   }
   const ps = partners(g);
@@ -753,4 +798,62 @@ export function datingFromFamily(g: GameState): void {
   findDates(g, 'family');
 }
 
-export { notice };
+
+// --------------------------------------------------------------- fertility
+
+export interface FertilityOption {
+  id: 'ivf' | 'donor' | 'surrogate';
+  label: string;
+  cost: number;
+  desc: string;
+}
+
+export const FERTILITY: FertilityOption[] = [
+  { id: 'ivf', label: 'IVF with a partner', cost: 18000, desc: 'Higher odds than trying naturally; 20% chance of twins.' },
+  { id: 'donor', label: 'IVF with a donor (solo parent)', cost: 22000, desc: 'Have a child on your own.' },
+  { id: 'surrogate', label: 'Surrogacy', cost: 95000, desc: 'A gestational surrogate carries your baby. Works for any couple.' },
+];
+
+/** Partners who could be the other parent through the fertility clinic. */
+export function fertilityPartners(g: GameState): Person[] {
+  return partners(g).concat(flings(g)).filter((p) => ageOf(g, p) >= 18);
+}
+
+export function fertilityTreatment(g: GameState, option: FertilityOption['id'], partnerId?: string): void {
+  const opt = FERTILITY.find((f) => f.id === option)!;
+  const age = playerAge(g);
+  if (age < 21) {
+    say(g, `Fertility clinics require you to be 21+.`);
+    return;
+  }
+  if (g.pregnancies.length) {
+    say(g, `A baby is already on the way.`);
+    return;
+  }
+  if (!diminish(g, 'fertility', 1)) {
+    say(g, `The clinic only allows one cycle per year.`);
+    return;
+  }
+  const partner = partnerId ? g.people[partnerId] : undefined;
+  if (option === 'ivf') {
+    if (!partner) return;
+    const me = player(g);
+    const someoneCanCarry = [me, partner].some((x) => x.gender !== 'male' && ageOf(g, x) <= 50);
+    if (!someoneCanCarry) {
+      say(g, `Neither of you can carry a pregnancy. Surrogacy is an option.`);
+      return;
+    }
+  }
+  if (!spend(g, opt.cost, opt.label.toLowerCase())) return;
+  const ageFactor = option === 'surrogate' ? 0 : Math.max(0, age - 35) * 0.03;
+  const p = (option === 'surrogate' ? 0.75 : 0.55) - ageFactor;
+  if (chance(clamp(p, 0.1, 0.9))) {
+    const twins = chance(option === 'surrogate' ? 0.1 : 0.2);
+    g.pregnancies.push({ partnerId: partner?.id ?? '', dueYear: g.year + 1, twins, method: option === 'surrogate' ? 'surrogate' : 'ivf' });
+    say(g, `🧪 Success! ${option === 'surrogate' ? 'Your surrogate is' : "You're"} expecting${twins ? ' twins' : ''}${partner ? ` — you and ${partner.first}` : ''}.`);
+    adjust(g, { happiness: 10 });
+  } else {
+    say(g, `🧪 The ${opt.label.toLowerCase()} cycle didn't work this time (${money(opt.cost)}).`);
+    adjust(g, { happiness: -6 });
+  }
+}

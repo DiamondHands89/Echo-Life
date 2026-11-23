@@ -1,7 +1,8 @@
 // Extended family generation, kinship labels and the yearly family simulation.
 
-import { ageOf, bump, cap, clamp, fullName, isAlive, money, player, relation, say } from './core';
+import { ageOf, bump, clamp, fullName, isAlive, money, player, relation, say } from './core';
 import { firstName, lastName, randomGender } from './names';
+import { randomReligion } from './faiths';
 import { chance, int, normal, pick, random, uid } from './rng';
 import type { GameState, Gender, Person } from './types';
 
@@ -44,6 +45,8 @@ export function createPerson(g: GameState, o: PersonOpts): Person {
     openness: Math.round(normal(38, 25, 0, 100)),
     origin: o.origin ?? 'family',
   };
+  p.religion = randomReligion();
+  p.devout = Math.round(normal(p.religion ? 45 : 15, 22, 0, 100));
   if (age >= 20) {
     p.occupation = age >= 67 ? 'retired' : pick(NPC_OCCUPATIONS);
     const base = Math.min(age - 18, 45) * normal(2500, 1500, 200, 12000) * (o.wealthy ?? 1);
@@ -71,7 +74,7 @@ export function mortality(age: number, health: number): number {
   if (age < 1) p = 0.004;
   else if (age < 30) p = 0.0006;
   else p = 0.0005 * Math.exp(0.085 * (age - 30));
-  const healthMod = Math.max(0.3, 1 + (50 - health) / 40);
+  const healthMod = Math.max(0.65, 1 + (50 - health) / 60);
   return Math.min(0.95, p * healthMod);
 }
 
@@ -121,8 +124,11 @@ function makeCouple(g: GameState, centerBirth: number, last: string, wealthy = 1
  */
 export function generateFamilyAndPlayer(
   g: GameState,
-  opts: { first?: string; gender?: Gender; last?: string },
+  opts: { first?: string; gender?: Gender; last?: string; wealth?: 'poor' | 'average' | 'rich'; size?: 'small' | 'average' | 'huge' },
 ): Person {
+  const size = opts.size ?? 'average';
+  const auntCount = () => (size === 'small' ? int(0, 1) : size === 'huge' ? int(3, 6) : int(0, 4));
+  const cousinCount = () => (size === 'small' ? int(0, 1) : size === 'huge' ? int(2, 4) : int(0, 3));
   const birthYear = g.year;
   const fatherLast = opts.last ?? lastName();
   const motherLast = lastName();
@@ -130,7 +136,7 @@ export function generateFamilyAndPlayer(
   const p2Birth = p1Birth + int(-6, 6);
 
   // Grandparents — wealth tier is shared by the whole family.
-  const tier = pick([0.4, 0.7, 1, 1, 1.3, 2, 3.5]);
+  const tier = opts.wealth === 'poor' ? 0.2 : opts.wealth === 'rich' ? pick([4, 6, 9]) : opts.wealth === 'average' ? 1 : pick([0.4, 0.7, 1, 1, 1.3, 2, 3.5]);
   const [gpa1, gpa2] = makeCouple(g, p1Birth - int(21, 36), fatherLast, tier * 1.3);
   const [gpb1, gpb2] = makeCouple(g, p2Birth - int(21, 36), motherLast, tier * 1.3);
 
@@ -150,14 +156,14 @@ export function generateFamilyAndPlayer(
 
   // Aunts & uncles on both sides, with spouses and cousins.
   for (const [ga, gb, parent] of [[gpa1, gpa2, parent1], [gpb1, gpb2, parent2]] as const) {
-    const sibs = makeChildren(g, ga, gb, int(0, 4), ga.last, g.year - 1);
+    const sibs = makeChildren(g, ga, gb, auntCount(), ga.last, g.year - 1);
     for (const s of sibs) {
       if (s.id === parent.id) continue;
       const sAge = g.year - s.birthYear;
       if (sAge >= 22 && chance(0.7)) {
         const sp = createPerson(g, { birthYear: s.birthYear + int(-5, 5), last: chance(0.5) ? s.last : lastName(), wealthy: tier });
         marry(s, sp);
-        makeChildren(g, s, sp, int(0, 3), s.last, g.year);
+        makeChildren(g, s, sp, cousinCount(), s.last, g.year);
       } else if (sAge >= 24 && chance(0.25)) {
         makeChildren(g, s, null, int(1, 2), s.last, g.year);
       }
@@ -165,7 +171,7 @@ export function generateFamilyAndPlayer(
   }
 
   // Older siblings.
-  const nSibs = pick([0, 0, 1, 1, 1, 2, 2, 3]);
+  const nSibs = size === 'small' ? 0 : size === 'huge' ? int(3, 5) : pick([0, 0, 1, 1, 1, 2, 2, 3]);
   makeChildren(g, parent1, parent2, nSibs, fatherLast, birthYear - 1);
 
   const pl = createPerson(g, {
@@ -218,6 +224,24 @@ export function generateFamilyAndPlayer(
     }
   }
   g.livesWithFamily = true;
+  // Each side of the family has its own faith; marry-ins bring theirs.
+  const rel1 = randomReligion();
+  const rel2 = chance(0.6) ? rel1 : randomReligion();
+  const side = (root: Person[], rel: string | undefined) => {
+    const stack = [...root];
+    const seen = new Set<string>();
+    while (stack.length) {
+      const p = stack.pop()!;
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      p.religion = rel;
+      p.devout = Math.round(normal(rel ? 50 : 20, 22, 0, 100));
+      for (const c of p.childIds) if (g.people[c]) stack.push(g.people[c]);
+    }
+  };
+  side([gpa1, gpa2], rel1);
+  side([gpb1, gpb2], rel2);
+  pl.religion = chance(0.5) ? parent1.religion : parent2.religion;
   return pl;
 }
 
@@ -475,4 +499,3 @@ export function describeHousehold(g: GameState): string {
   return `You live with ${members.length ? members.join(', ') + ' and ' : ''}${last}.`;
 }
 
-export { cap };

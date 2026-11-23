@@ -34,6 +34,12 @@ export interface Person {
   origin: 'family' | 'met';
   /** Set when the person has moved through generations as a player character. */
   wasPlayer?: boolean;
+  /** Religion id (see identity.ts); undefined = none. */
+  religion?: string;
+  /** 0..100 — how strongly they hold traditional/religious views. */
+  devout?: number;
+  /** Country id where this person lives. */
+  country?: string;
 }
 
 export type RomanceKind = 'fling' | 'partner' | 'fiance' | 'spouse' | 'ex' | 'exspouse';
@@ -52,6 +58,10 @@ export interface Relation {
   context?: string;
   /** Lives in the same household as the player. */
   household?: boolean;
+  /** Spouses only: false for a ceremony that isn't legally recognized. */
+  legal?: boolean;
+  /** Spouses/fiancés only: a prenuptial agreement protects your money. */
+  prenup?: boolean;
 }
 
 export interface Enrollment {
@@ -102,6 +112,8 @@ export interface Asset {
   boughtYear: number;
   /** Remaining mortgage / loan balance. */
   loan?: number;
+  /** Houses only: rented out to tenants. */
+  rented?: boolean;
 }
 
 export interface Pet {
@@ -149,6 +161,47 @@ export interface FameState {
 export interface Pregnancy {
   partnerId: string;
   dueYear: number;
+  twins?: boolean;
+  method?: 'natural' | 'ivf' | 'surrogate';
+}
+
+export type Sexuality = 'straight' | 'gay' | 'bisexual' | 'pansexual' | 'asexual';
+
+export interface PoliticsState {
+  party?: string;
+  activism: number; // 0..100
+  office?: { id: string; termLeft: number; terms: number; approval: number };
+  campaign?: { officeId: string; support: number; funds: number };
+  highestOffice?: string;
+}
+
+export interface MilitaryState {
+  branch: string;
+  rank: number;
+  officer: boolean;
+  years: number;
+  deployments: number;
+  medals: string[];
+  conscript?: boolean;
+}
+
+export interface RoyalState {
+  house: string;
+  monarchId: string;
+  country: string;
+  approval: number;
+}
+
+export interface WillState {
+  mode: 'default' | 'children' | 'single' | 'spousesChildren';
+  beneficiaryId?: string;
+  charityPct: number;
+  writtenYear: number;
+}
+
+export interface Holding {
+  shares: number;
+  cost: number;
 }
 
 export interface PromptChoice {
@@ -203,5 +256,33 @@ export interface GameState {
   /** Set when something kills the player outright (otherwise cause is inferred). */
   deathCause?: string;
   /** Lineage history: past player characters. */
-  lineage: { id: string; name: string; born: number; died: number; netWorth: number }[];
+  lineage: { id: string; name: string; born: number; died: number; netWorth: number; ribbon?: string }[];
+
+  // ---- World & identity
+  country: string;
+  /** The country your family lives in. */
+  homeCountry: string;
+  countriesLived: string[];
+  sexuality: Sexuality;
+  /** Has come out to family (non-straight players). */
+  out: boolean;
+  religion?: string;
+
+  // ---- Systems added in v2
+  politics: PoliticsState;
+  military: MilitaryState | null;
+  royal: RoyalState | null;
+  market: Record<string, number>;
+  marketChange: Record<string, number>;
+  portfolio: Record<string, Holding>;
+  will: WillState | null;
+  /** Substance id -> dependence 0..100. */
+  addictions: Record<string, number>;
+  /** Challenge chosen at the start of this life, if any. */
+  challenge?: string;
+  challengeDone?: boolean;
+  /** Ribbon awarded at death. */
+  ribbon?: string;
+  /** Running records used for ribbons and challenges. */
+  milestones: Record<string, number>;
 }

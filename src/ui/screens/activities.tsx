@@ -46,6 +46,8 @@ export function ActivitiesScreen() {
         <Row emoji="🎨" title="Hobbies & skills" onPress={() => nav.push({ name: 'hobbies' })} disabled={age < 4} />
         <Row emoji="🐾" title="Pets" subtitle={g.pets.length ? g.pets.map((p) => p.name).join(', ') : undefined} onPress={() => nav.push({ name: 'pets' })} />
         <Row emoji="📱" title="Social media & fame" subtitle={g.fame.hasAccount ? `${formatFollowers(g.fame.followers)} followers · ${fameTier(g.fame.fame)}` : undefined} onPress={() => nav.push({ name: 'social' })} disabled={age < 13} />
+        <Row emoji="🍸" title="Nightlife & substances" subtitle={age < 14 ? 'Available at 14' : undefined} onPress={() => nav.push({ name: 'substances' })} disabled={age < 14} />
+        <Row emoji="🌍" title="Travel & emigration" subtitle={age < 18 ? 'Emigrate from 18' : undefined} onPress={() => nav.push({ name: 'world' })} />
         <Row emoji="🦹" title="Crime" onPress={() => nav.push({ name: 'crime' })} disabled={age < 10} last />
       </Section>
     </Screen>

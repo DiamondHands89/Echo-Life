@@ -9,7 +9,12 @@ import { AssetsScreen, ShopScreen } from './src/ui/screens/assets';
 import { ActivitiesScreen, CrimeScreen, HobbiesScreen, PetsScreen, SocialScreen } from './src/ui/screens/activities';
 import { DeathScreen } from './src/ui/screens/death';
 import { HomeScreen } from './src/ui/screens/home';
-import { EducationScreen, JobsScreen, LuxuryScreen, OccupationScreen, PremiumScreen } from './src/ui/screens/occupation';
+import { EducationScreen, JobsScreen, LuxuryScreen, OccupationScreen } from './src/ui/screens/occupation';
+import { MilitaryScreen, PoliticsScreen, RoyalScreen } from './src/ui/screens/civic';
+import { GodModeScreen, StoreScreen, TrophiesScreen } from './src/ui/screens/extras';
+import { InvestmentsScreen, WillScreen } from './src/ui/screens/finance';
+import { FertilityScreen, IdentityScreen, SubstancesScreen } from './src/ui/screens/self';
+import { WorldScreen } from './src/ui/screens/world';
 import { ProfileScreen } from './src/ui/screens/profile';
 import { FamilyTreeScreen, PersonScreen, RelationshipsScreen } from './src/ui/screens/relationships';
 import { StartScreen } from './src/ui/screens/start';
@@ -24,7 +29,7 @@ function Router() {
     case 'education': return <EducationScreen />;
     case 'jobs': return <JobsScreen />;
     case 'luxury': return <LuxuryScreen />;
-    case 'premium': return <PremiumScreen />;
+    case 'premium': return <StoreScreen />;
     case 'assets': return <AssetsScreen />;
     case 'shop': return <ShopScreen kind={route.kind} />;
     case 'relationships': return <RelationshipsScreen />;
@@ -36,6 +41,17 @@ function Router() {
     case 'pets': return <PetsScreen />;
     case 'hobbies': return <HobbiesScreen />;
     case 'profile': return <ProfileScreen />;
+    case 'world': return <WorldScreen />;
+    case 'politics': return <PoliticsScreen />;
+    case 'military': return <MilitaryScreen />;
+    case 'royal': return <RoyalScreen />;
+    case 'investments': return <InvestmentsScreen />;
+    case 'will': return <WillScreen />;
+    case 'substances': return <SubstancesScreen />;
+    case 'identity': return <IdentityScreen />;
+    case 'fertility': return <FertilityScreen />;
+    case 'godMode': return <GodModeScreen />;
+    case 'trophies': return <TrophiesScreen />;
   }
 }
 

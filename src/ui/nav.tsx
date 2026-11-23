@@ -21,7 +21,18 @@ export type Route =
   | { name: 'pets' }
   | { name: 'hobbies' }
   | { name: 'profile' }
-  | { name: 'familyTree' };
+  | { name: 'familyTree' }
+  | { name: 'world' }
+  | { name: 'politics' }
+  | { name: 'military' }
+  | { name: 'royal' }
+  | { name: 'investments' }
+  | { name: 'will' }
+  | { name: 'substances' }
+  | { name: 'identity' }
+  | { name: 'fertility' }
+  | { name: 'godMode' }
+  | { name: 'trophies' };
 
 interface Nav {
   route: Route;

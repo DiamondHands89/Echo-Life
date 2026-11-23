@@ -1,22 +1,29 @@
-// In-app purchase seam for Echo Life Premium.
+// In-app purchase seam for Echo Life's paid unlocks.
 //
-// This is a STUB so the premium gate can be developed and tested before store
+// This is a STUB so paid features can be developed and tested before store
 // accounts exist. To ship real purchases, replace these two functions with a
 // billing SDK (e.g. RevenueCat's `react-native-purchases`, which needs a
-// development build rather than Expo Go) and configure an "echo_life_premium"
-// non-consumable product in App Store Connect and Google Play Console.
+// development build rather than Expo Go) and configure one non-consumable
+// product per entitlement in App Store Connect and Google Play Console:
+//   echo_life_premium, echo_life_time_machine, echo_life_god_mode
 
-export const PREMIUM_PRODUCT_ID = 'echo_life_premium';
-export const PREMIUM_PRICE_LABEL = '$4.99';
+import type { Entitlement } from '../engine';
+
+export const PRODUCT_IDS: Record<Entitlement, string> = {
+  premium: 'echo_life_premium',
+  timeMachine: 'echo_life_time_machine',
+  godMode: 'echo_life_god_mode',
+};
+
 export const PURCHASES_ARE_STUBBED = true;
 
-export async function purchasePremium(): Promise<boolean> {
+export async function purchase(_e: Entitlement): Promise<boolean> {
   // Simulate the store sheet round trip.
   await new Promise((r) => setTimeout(r, 400));
   return true;
 }
 
-export async function restorePurchases(): Promise<boolean> {
+export async function restorePurchases(): Promise<Entitlement[]> {
   await new Promise((r) => setTimeout(r, 300));
-  return false;
+  return [];
 }

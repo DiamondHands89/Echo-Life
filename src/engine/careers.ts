@@ -1,6 +1,7 @@
 import { adjust, clamp, diminish, fullName, money, playerAge, player, relation, say } from './core';
 import { meetsRequires, programById } from './education';
 import { createPerson } from './family';
+import { currentCountry } from './world';
 import { ask, defineHandler } from './prompts';
 import { chance, int, pick, random, shuffle } from './rng';
 import type { GameState } from './types';
@@ -42,7 +43,6 @@ export const JOBS: JobDef[] = [
   { id: 'truck', title: 'Truck Driver', field: 'Logistics', levels: L('Driver', 'Owner-Operator', 'Fleet Manager'), salary: 52000, requires: ['cert:cdl'] },
   { id: 'reception', title: 'Receptionist', field: 'Office', levels: L('Receptionist', 'Office Coordinator', 'Office Manager'), salary: 32000, requires: ['high', 'ged'] },
   { id: 'teller', title: 'Bank Teller', field: 'Finance', levels: L('Teller', 'Head Teller', 'Branch Manager'), salary: 34000, requires: ['high', 'ged'] },
-  { id: 'soldier', title: 'Soldier', field: 'Military', levels: L('Private', 'Corporal', 'Sergeant', 'Lieutenant', 'Captain', 'Major', 'Colonel', 'General'), salary: 30000, minHealth: 60, maxAge: 40, noRecord: true },
   { id: 'police', title: 'Police Officer', field: 'Public Safety', levels: L('Officer', 'Detective', 'Sergeant', 'Lieutenant', 'Captain', 'Chief'), salary: 52000, requires: ['high', 'ged'], minHealth: 55, noRecord: true },
   { id: 'firefighter', title: 'Firefighter', field: 'Public Safety', levels: L('Firefighter', 'Engineer', 'Captain', 'Battalion Chief', 'Fire Chief'), salary: 50000, requires: ['high', 'ged'], minHealth: 65, noRecord: true },
   // Trades
@@ -307,5 +307,5 @@ export function careerYear(g: GameState): number {
     }
   }
   if (g.retired && g.pension) income += g.pension;
-  return income;
+  return Math.round(income * currentCountry(g).salaryMult);
 }
