@@ -4,6 +4,8 @@ import { adjust, ageOf, bump, clamp, fullName, isAlive, money, playerAge, player
 import { createPerson, familyOf, type FamilyMember } from './family';
 import { adoptPet } from './lifestyle';
 import { candidateGender } from './identity';
+import { hasEntitlement } from './entitlements';
+import { partners } from './relationships';
 import { ask, defineHandler, type Ctx } from './prompts';
 import { chance, int, pick, pickWeighted, random } from './rng';
 import type { GameState, Person } from './types';
@@ -214,6 +216,7 @@ const EVENTS: LifeEvent[] = [
   {
     id: 'crush', minAge: 13, maxAge: 17, weight: 4,
     build: (g) => {
+      if (partners(g).length && !hasEntitlement('lovers')) return null;
       const gender = candidateGender(g);
       const c = createPerson(g, { birthYear: player(g).birthYear + int(-1, 1), gender, origin: 'met' });
       return { title: 'Crush', body: `You have a huge crush on ${c.first} from school.`, choices: ['Confess your feelings', 'Keep it to yourself'], ctx: { id: c.id } };

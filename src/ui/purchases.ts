@@ -1,23 +1,23 @@
-// In-app purchase seam for Echo Life's paid unlocks.
+// In-app purchase seam for Echo Life.
 //
 // This is a STUB so paid features can be developed and tested before store
-// accounts exist. To ship real purchases, replace these two functions with a
-// billing SDK (e.g. RevenueCat's `react-native-purchases`, which needs a
-// development build rather than Expo Go) and configure one non-consumable
-// product per entitlement in App Store Connect and Google Play Console:
-//   echo_life_premium, echo_life_time_machine, echo_life_god_mode
+// accounts exist. To ship real purchases, replace `purchase()` and
+// `restorePurchases()` with a billing SDK (e.g. RevenueCat's
+// `react-native-purchases`, which needs a development build rather than Expo
+// Go) and create these products in App Store Connect and Google Play Console:
+//   - one non-consumable per feature and per bundle (see storeProductId)
+//   - one consumable per gem pack
 
 import type { Entitlement } from '../engine';
 
-export const PRODUCT_IDS: Record<Entitlement, string> = {
-  premium: 'echo_life_premium',
-  timeMachine: 'echo_life_time_machine',
-  godMode: 'echo_life_god_mode',
-};
-
 export const PURCHASES_ARE_STUBBED = true;
 
-export async function purchase(_e: Entitlement): Promise<boolean> {
+/** Store product identifier for a feature, bundle or gem pack id. */
+export function storeProductId(id: string): string {
+  return `echo_life_${id.replace(/[^a-zA-Z0-9]+/g, '_').toLowerCase()}`;
+}
+
+export async function purchase(_productId: string): Promise<boolean> {
   // Simulate the store sheet round trip.
   await new Promise((r) => setTimeout(r, 400));
   return true;

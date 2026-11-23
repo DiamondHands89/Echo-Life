@@ -1,6 +1,6 @@
 import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { challengeById, continueAs, earnedRibbons, fullName, heirOptions, money, player, ribbonById } from '../../engine';
+import { challengeById, earnedRibbons, fullName, GEM_PACKS, heirOptions, money, player, productById, ribbonById } from '../../engine';
 import { avatar } from '../avatar';
 import { Button, Row, Section, useChoice } from '../components';
 import { store, useGame, useStore } from '../store';
@@ -36,6 +36,30 @@ export function DeathScreen() {
         </Section>
       ) : null}
 
+      <Section title="💫 Quick revive" note={`Come back to life right now, at age ${g.year - me.birthYear}. You have ${s.gems} 💎.`}>
+        <Row
+          emoji="💎"
+          title={`Revive for ${s.reviveCost()} gems`}
+          subtitle={s.gems >= s.reviveCost() ? 'Cost doubles with each gem revive this life' : `You need ${s.reviveCost() - s.gems} more gems`}
+          onPress={() => {
+            if (s.gems >= s.reviveCost()) return s.reviveWithGems();
+            choice({
+              title: 'Get gems',
+              body: `A revive costs ${s.reviveCost()} 💎. You have ${s.gems}.`,
+              options: GEM_PACKS.map((p) => ({ label: `${p.gems} 💎 — ${p.price}`, onPick: () => s.buyGems(p.id) })),
+            });
+          }}
+        />
+        <Row
+          emoji="📺"
+          title="Watch an ad to revive"
+          subtitle={s.canAdRevive() ? 'Free · once per life' : 'Already used this life'}
+          disabled={!s.canAdRevive()}
+          onPress={() => s.reviveWithAd()}
+          last
+        />
+      </Section>
+
       {s.has('timeMachine') && s.snapshots.length ? (
         <Section title="⏳ Time Machine" note="Go back and live those years differently.">
           {s.snapshots.map((snap, i) => ({ snap, i })).reverse().map(({ snap, i }, k, arr) => (
@@ -47,7 +71,10 @@ export function DeathScreen() {
           <Row emoji="⏳" title="Time Machine" subtitle="Travel back up to 5 years and avoid this fate" badge="STORE" onPress={() => choice({
             title: '⏳ Time Machine',
             body: 'Unlock the Time Machine to travel back up to 5 years whenever you die.',
-            options: [{ label: 'Unlock ($2.99)', onPick: () => s.buy('timeMachine') }],
+            options: [
+              { label: `Unlock Time Machine (${productById('timeMachine')!.price})`, onPick: () => s.buy('timeMachine') },
+              { label: 'Abilities Bundle: Time Machine + God Mode ($6.99)', onPick: () => s.buy('bundle:abilities') },
+            ],
           })} last />
         </Section>
       ) : null}
@@ -64,7 +91,7 @@ export function DeathScreen() {
             const p = g.people[h.id];
             return (
               <Row key={h.id} emoji={avatar(p, h.age)} title={fullName(p)} subtitle={`Your ${h.label.toLowerCase()} · age ${h.age}`} last={i === Math.min(heirs.length, 15) - 1}
-                onPress={() => store.act((gg) => continueAs(gg, h.id), { silent: true })} />
+                onPress={() => store.continueAs(h.id)} />
             );
           })}
         </Section>

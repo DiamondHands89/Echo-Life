@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ChoiceProvider } from './src/ui/components';
 import { NavProvider, useNav } from './src/ui/nav';
 import { Overlays } from './src/ui/overlays';
+import { AdOverlay } from './src/ui/adOverlay';
 import { AssetsScreen, ShopScreen } from './src/ui/screens/assets';
 import { ActivitiesScreen, CrimeScreen, HobbiesScreen, PetsScreen, SocialScreen } from './src/ui/screens/activities';
 import { DeathScreen } from './src/ui/screens/death';
@@ -85,6 +86,7 @@ export default function App() {
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         <ChoiceProvider>
           <Root />
+          <AdOverlay />
         </ChoiceProvider>
       </View>
       <StatusBar style="auto" />

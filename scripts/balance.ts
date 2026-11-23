@@ -113,6 +113,7 @@ function v2Action(g: GameState) {
   }
 }
 E.setPremium(true);
+E.setEntitlement('lovers', true);
 const ribbons: Record<string, number> = {};
 const ages: number[] = [];
 const m: Record<string, number> = {};

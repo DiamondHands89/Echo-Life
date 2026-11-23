@@ -1,6 +1,6 @@
 // Sexuality, religion, and coming out to an extended family.
 
-import { adjust, bump, clamp, isAlive, playerAge, player, say } from './core';
+import { adjust, adorable, bump, clamp, isAlive, playerAge, player, say } from './core';
 import { familyOf } from './family';
 import { ask, defineHandler } from './prompts';
 import { chance, int, pickWeighted } from './rng';
@@ -100,7 +100,7 @@ export function comeOut(g: GameState, scope: 'all' | 'close'): void {
   const rejected: string[] = [];
   for (const { p, label } of fam) {
     const pAccept = clamp(0.55 + (p.openness - 40) / 150 - ((p.devout ?? 40) - 40) / 160 + ((g.relations[p.id]?.closeness ?? 50) - 50) / 200 - (g.year - p.birthYear > 70 ? 0.1 : 0), 0.1, 0.97);
-    if (chance(pAccept)) {
+    if (adorable(g) || chance(pAccept)) {
       bump(g, p.id, int(3, 10));
       accepted.push(`${label.toLowerCase()} ${p.first}`);
     } else {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CHALLENGES, COUNTRIES, RELIGIONS, SEXUALITIES, type Gender, type NewLifeOptions, type Sexuality } from '../../engine';
+import { CHALLENGES, COUNTRIES, productById, RELIGIONS, SEXUALITIES, type Gender, type NewLifeOptions, type Sexuality } from '../../engine';
 import { Button } from '../components';
 import { store } from '../store';
 import { useTheme } from '../theme';
@@ -74,7 +74,7 @@ export function StartScreen() {
 
       <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }]}>
         <Text style={[styles.feature, { color: t.text }]}>👪  Grow up in a big extended family: grandparents, aunts, uncles and cousins</Text>
-        <Text style={[styles.feature, { color: t.text }]}>{"💞  Date, partner and marry more than one person, with everyone's consent"}</Text>
+        <Text style={[styles.feature, { color: t.text }]}>{"💞  With The Lovers, date and marry more than one person, with everyone's consent"}</Text>
         <Text style={[styles.feature, { color: t.text }]}>🌱  When you die, carry on as your child, niece, nephew or cousin</Text>
       </View>
 
@@ -84,8 +84,8 @@ export function StartScreen() {
       <TextInput value={last} onChangeText={setLast} placeholder="Random" placeholderTextColor={t.sub} style={input} maxLength={24} />
       <Chips label="GENDER" value={gender} onChange={setGender} options={[{ id: R, label: 'Random' }, { id: 'female', label: 'Female' }, { id: 'male', label: 'Male' }, { id: 'nonbinary', label: 'Nonbinary' }]} />
 
-      <Chips label="CHALLENGE" value={challenge} onChange={setChallenge} options={[{ id: 'none', label: 'None' }, ...CHALLENGES.map((c) => ({ id: c.id, label: `${c.emoji} ${c.name}` }))]} />
-      {ch ? <Text style={[styles.hint, { color: t.sub }]}>{ch.desc}{ch.setup ? ' (sets up your starting scenario)' : ''}</Text> : null}
+      <Chips label="CHALLENGE" value={challenge} onChange={setChallenge} options={[{ id: 'none', label: 'None' }, ...CHALLENGES.map((c) => ({ id: c.id, label: `${c.emoji} ${c.name}${c.requires && !store.has(c.requires) ? ' 🔒' : ''}` }))]} />
+      {ch ? <Text style={[styles.hint, { color: t.sub }]}>{ch.desc}{ch.setup ? ' (sets up your starting scenario)' : ''}{ch.requires && !store.has(ch.requires) ? ` Requires ${productById(ch.requires)!.name} (${productById(ch.requires)!.price}) — available in the Store once you start.` : ''}</Text> : null}
 
       <Pressable onPress={() => setCustom((c) => !c)} style={{ marginTop: 20 }} accessibilityRole="button">
         <Text style={{ color: t.accent, fontWeight: '700', fontSize: 16 }}>{custom ? '▾' : '▸'} Customize your scenario</Text>

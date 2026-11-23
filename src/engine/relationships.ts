@@ -6,12 +6,13 @@
 // Partners who know and accept live in harmony. Partners who know but don't
 // accept get jealous. Partners who don't know may discover the secret.
 
-import { adjust, ageOf, bump, cap, clamp, diminish, fullName, isAlive, money, playerAge, player, pronoun, relation, say, spend } from './core';
+import { adjust, adorable, ageOf, bump, cap, clamp, diminish, fullName, isAlive, money, playerAge, player, pronoun, relation, say, spend } from './core';
 import { createPerson, familyOf, kinLabel, marry, unmarry } from './family';
 import { ask, defineHandler } from './prompts';
 import { chance, int, pick } from './rng';
 import type { GameState, Person, Relation } from './types';
 import { candidateGender } from './identity';
+import { hasEntitlement } from './entitlements';
 import { pluralMarriageLegal } from './world';
 
 export const ACTIVE_ROMANCE = ['partner', 'fiance', 'spouse'] as const;
@@ -166,7 +167,7 @@ function insult(g: GameState, id: string): void {
   const r = relation(g, id);
   bump(g, id, -int(10, 20));
   say(g, `🗯️ You called ${p.first} ${pick(['a clown', 'a disappointment', 'boring', 'a snake', 'shallow'])}.`);
-  if (r.closeness < 20 && !kinLabel(g, id) && !r.romance && r.social !== 'enemy') {
+  if (r.closeness < 20 && !adorable(g) && !kinLabel(g, id) && !r.romance && r.social !== 'enemy') {
     r.social = 'enemy';
     say(g, `${p.first} is now your enemy.`);
   }
@@ -296,7 +297,7 @@ export function interactionsFor(g: GameState, id: string): Interaction[] {
     list.push({ id: 'endfling', label: 'End the fling', run: endRelationship });
   }
   if (isActiveRomance(r)) {
-    if (!r.accepts || !r.knows) list.push({ id: 'open', label: otherPartners(g, id).length ? 'Talk about your other partners' : 'Ask about an open relationship', run: askToOpen });
+    if (hasEntitlement('lovers') && (!r.accepts || !r.knows)) list.push({ id: 'open', label: otherPartners(g, id).length ? 'Talk about your other partners' : 'Ask about an open relationship', run: askToOpen });
     if (r.romance === 'partner' && myAge >= 18) list.push({ id: 'propose', label: 'Propose 💍', run: propose });
     if (r.romance === 'fiance') list.push({ id: 'wedding', label: 'Plan the wedding', run: planWedding });
     if (r.romance === 'fiance' && myAge >= 25 && !r.prenup) list.push({ id: 'prenup', label: 'Ask for a prenup', run: askPrenup });
@@ -315,6 +316,10 @@ export function askOut(g: GameState, id: string): void {
   const others = otherPartners(g, id);
   if (!others.length) return finishAskOut(g, id, 'none');
   const names = others.map((o) => o.first).join(', ');
+  if (!hasEntitlement('lovers')) {
+    say(g, `🔒 You're already with ${names}. Unlock The Lovers to date more than one person at a time, or end things with ${names} first.`);
+    return;
+  }
   ask(
     g,
     'rel.disclose',
@@ -700,7 +705,7 @@ export function romanceYear(g: GameState): void {
     const r = g.relations[p.id];
     bump(g, p.id, int(-4, 2) + (r.household ? 1 : 0));
     if (r.romance === 'spouse') adjust(g, { happiness: 1 });
-    if (r.closeness < 12 && chance(0.5)) {
+    if (r.closeness < 12 && !adorable(g) && chance(0.5)) {
       say(g, `💔 ${p.first} ended your relationship.`);
       r.romance = r.romance === 'spouse' ? 'exspouse' : 'ex';
       if (r.romance === 'exspouse') unmarry(player(g), p);
@@ -758,7 +763,8 @@ defineHandler('rel.discovered', (g, c, ctx) => {
     } else {
       bump(g, id, -30);
       say(g, `😡 ${p.first} was devastated by the betrayal.`);
-      if (chance(0.5)) endRelationship(g, id);
+      if (adorable(g)) say(g, `🥰 ...but ${p.first} couldn't stay mad at you for long.`);
+      else if (chance(0.5)) endRelationship(g, id);
     }
   } else if (c === 1) {
     for (const o of [...otherPartners(g, id), ...flings(g)]) endRelationship(g, o.id, true);
@@ -773,7 +779,8 @@ defineHandler('rel.discovered', (g, c, ctx) => {
     } else {
       bump(g, id, -40);
       say(g, `🤥 ${p.first} didn't believe a word of it.`);
-      endRelationship(g, id);
+      if (adorable(g)) say(g, `🥰 Somehow, ${p.first} forgave you anyway.`);
+      else endRelationship(g, id);
     }
   }
 });

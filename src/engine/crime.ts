@@ -1,4 +1,4 @@
-import { adjust, clamp, diminish, money, playerAge, player, say } from './core';
+import { adjust, bump, clamp, diminish, money, player, playerAge, say } from './core';
 import { familyOf } from './family';
 import { ask, defineHandler } from './prompts';
 import { chance, int } from './rng';
@@ -109,7 +109,7 @@ export function sendToPrison(g: GameState, crime: string, years: number): void {
   adjust(g, { happiness: -20 });
   for (const f of familyOf(g, g.playerId)) {
     const r = g.relations[f.id];
-    if (r && f.degree <= 2) r.closeness = clamp(r.closeness - int(3, 10));
+    if (r && f.degree <= 2) bump(g, f.id, -int(3, 10));
   }
 }
 

@@ -30,7 +30,8 @@ Run lint and typecheck before declaring any task done.
 - Randomness must go through `src/engine/rng.ts` (seedable), never `Math.random`.
 - Navigation is a deliberately tiny in-app stack (`src/ui/nav.tsx`) rather than Expo Router; the game is one home screen plus menus. Keep it that way unless the app outgrows it.
 - UI actions call `store.act(fn)`; new log lines from the action are shown in a result popup.
-- Luxury careers are gated by `hasPremium()`; purchases are stubbed in `src/ui/purchases.ts`.
+- Paid features are entitlements in `src/engine/entitlements.ts` (catalog, bundles, gem packs). Gate engine behavior with `hasEntitlement()` (owned *and* switched on). Purchases are stubbed in `src/ui/purchases.ts`, rewarded ads in `src/ui/ads.ts`.
+- Relationship closeness changes go through `bump()` so the Too Adorable floor applies.
 - Run `npm test` (includes a 150-life fuzz test) and `npm run typecheck` before declaring a task done.
 
 ## Building with EAS

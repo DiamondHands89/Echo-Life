@@ -5,6 +5,7 @@ import { familyOf } from './family';
 import { notice } from './prompts';
 import { spouses } from './relationships';
 import type { GameState, WillState } from './types';
+import type { Entitlement } from './entitlements';
 
 export const WILL_MIN_AGE = 25;
 
@@ -147,12 +148,13 @@ export interface Challenge {
   /** Scenario adjustments applied when starting this challenge. */
   setup?: { wealth?: 'poor' | 'rich'; royal?: boolean; familySize?: 'small' | 'huge' };
   done: (g: GameState) => boolean;
-  premium?: boolean;
+  /** Paid feature needed to attempt this challenge. */
+  requires?: Entitlement;
 }
 
 export const CHALLENGES: Challenge[] = [
   { id: 'dynasty', name: 'Dynasty', emoji: '🌳', desc: 'Have 10 living grandchildren.', done: (g) => summarize(g).grandchildren >= 10 },
-  { id: 'polycule', name: 'Polycule', emoji: '💞', desc: 'Be married to 3 spouses at the same time.', done: (g) => spouses(g).length >= 3 },
+  { id: 'polycule', name: 'Polycule', emoji: '💞', desc: 'Be married to 3 spouses at the same time.', requires: 'lovers', done: (g) => spouses(g).length >= 3 },
   { id: 'head_of_state', name: 'Leader of the Nation', emoji: '🏛️', desc: 'Become President, Prime Minister or Chancellor.', done: (g) => M(g, 'officeLevel') >= 5 },
   { id: 'royal_flush', name: 'Royal Flush', emoji: '👑', desc: 'Born far down the royal line — take the throne.', setup: { royal: true, familySize: 'huge' }, done: (g) => M(g, 'monarch') > 0 },
   { id: 'rags', name: 'Rags to Riches', emoji: '💸', desc: 'Born into poverty, reach a $10M net worth.', setup: { wealth: 'poor' }, done: (g) => netWorth(g) >= 1e7 },

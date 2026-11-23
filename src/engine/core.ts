@@ -1,4 +1,5 @@
 import type { GameState, Person, Relation, Stats } from './types';
+import { hasEntitlement } from './entitlements';
 
 export const clamp = (v: number, lo = 0, hi = 100) => Math.min(hi, Math.max(lo, v));
 
@@ -49,9 +50,35 @@ export function relation(g: GameState, id: string): Relation {
   return r;
 }
 
+/** Closeness at or above this is "good standing". */
+export const GOOD_STANDING = 50;
+
+/** Too Adorable: relationships can't fall out of good standing. */
+export function adorable(_g?: GameState): boolean {
+  return hasEntitlement('tooAdorable');
+}
+
+/** Apply the Too Adorable floor to a closeness change. */
+export function floorCloseness(before: number, after: number): number {
+  if (!adorable() || after >= before) return after;
+  return Math.max(after, Math.min(before, GOOD_STANDING));
+}
+
+/** Too Adorable: lift every living relationship (and pet) to good standing. */
+export function applyAdorable(g: GameState): void {
+  if (!adorable(g)) return;
+  for (const [id, r] of Object.entries(g.relations)) {
+    const p = g.people[id];
+    if (!p || p.deathYear !== undefined) continue;
+    if (r.closeness < GOOD_STANDING) r.closeness = GOOD_STANDING;
+    if (r.social === 'enemy') r.social = 'acquaintance';
+  }
+  for (const pet of g.pets) if (pet.closeness < GOOD_STANDING) pet.closeness = GOOD_STANDING;
+}
+
 export function bump(g: GameState, id: string, delta: number): void {
   const r = relation(g, id);
-  r.closeness = clamp(Math.round(r.closeness + delta));
+  r.closeness = floorCloseness(r.closeness, clamp(Math.round(r.closeness + delta)));
 }
 
 /** Count of times an action key was used this year; increments it. */

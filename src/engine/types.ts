@@ -283,6 +283,9 @@ export interface GameState {
   challengeDone?: boolean;
   /** Ribbon awarded at death. */
   ribbon?: string;
+  /** Quick revives used this life (gems / rewarded ads). */
+  revives: number;
+  adRevives: number;
   /** Running records used for ribbons and challenges. */
   milestones: Record<string, number>;
 }

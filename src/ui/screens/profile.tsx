@@ -2,6 +2,7 @@ import { currentCountry, fameTier, fullName, highestEducation, money, netWorth, 
 import { Bar, Row, Screen, Section, useChoice } from '../components';
 import { useNav } from '../nav';
 import { store, useGame, useStore } from '../store';
+import { AdorableSwitch } from './extras';
 import { View } from 'react-native';
 
 export function ProfileScreen() {
@@ -32,7 +33,8 @@ export function ProfileScreen() {
         </View>
       </Section>
       <Section title="Game">
-        <Row emoji="🛍️" title="Store" subtitle="Premium, Time Machine, God Mode" onPress={() => nav.push({ name: 'premium' })} />
+        <Row emoji="🛍️" title="Store" subtitle={`Careers, relationships, abilities · ${s.gems} 💎`} onPress={() => nav.push({ name: 'premium' })} />
+        {s.has('tooAdorable') ? <AdorableSwitch /> : null}
         <Row emoji="✨" title="God Mode" subtitle={s.has('godMode') ? undefined : 'Locked'} onPress={() => nav.push({ name: 'godMode' })} />
         <Row emoji="🎀" title="Ribbons & challenges" onPress={() => nav.push({ name: 'trophies' })} />
         <Row emoji="🌳" title="Family tree" onPress={() => nav.push({ name: 'familyTree' })} />

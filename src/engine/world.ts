@@ -1,7 +1,7 @@
 // Countries, their laws, and emigration. Countries are fictional so their laws
 // can be designed for gameplay without misrepresenting real legal systems.
 
-import { adjust, clamp, isAlive, money, playerAge, player, say } from './core';
+import { adjust, bump, clamp, isAlive, money, playerAge, player, say } from './core';
 import { kinLabel } from './family';
 import { ask } from './prompts';
 import { chance } from './rng';
@@ -133,7 +133,7 @@ export function emigrate(g: GameState, countryId: string): void {
       movers.push(p.first);
     } else {
       r.household = false;
-      if (isPartner) r.closeness = clamp(r.closeness - 10);
+      if (isPartner) bump(g, id, -10);
     }
   }
   g.livesWithFamily = false;

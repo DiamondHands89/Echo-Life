@@ -1,5 +1,5 @@
 import { careerYear, JOBS, jobEligibility } from './careers';
-import { adjust, ageOf, clamp, fullName, isAlive, money, netWorth, playerAge, player, relation, say } from './core';
+import { adjust, ageOf, applyAdorable, clamp, fullName, isAlive, money, netWorth, playerAge, player, relation, say } from './core';
 import { prisonYear } from './crime';
 import { educationYear, PROGRAMS } from './education';
 import { randomEvents } from './events';
@@ -19,6 +19,7 @@ import { makeRoyal, royalTitle, royaltyYear, successionLine } from './royalty';
 import { substancesYear } from './substances';
 import type { GameState, Gender, Person, Sexuality } from './types';
 import { conscriptionCheck, COUNTRIES, countryById } from './world';
+import { AD_REVIVES_PER_LIFE, QUICK_REVIVE_BASE_GEMS } from './entitlements';
 import { religionLabel } from './faiths';
 
 export interface NewLifeOptions {
@@ -79,6 +80,8 @@ export function emptyState(year: number): GameState {
     will: null,
     addictions: {},
     milestones: {},
+    revives: 0,
+    adRevives: 0,
   };
 }
 
@@ -211,6 +214,7 @@ export function ageUp(g: GameState): void {
   conscriptionCheck(g);
   comingOutCheck(g);
   randomEvents(g);
+  applyAdorable(g);
   trackMilestones(g);
   checkChallenge(g);
   checkDeath(g);
@@ -349,4 +353,39 @@ export function continueAs(g: GameState, heirId: string): void {
   delete g.challengeDone;
   delete g.ribbon;
   if (age >= 13 && g.sexuality !== 'straight') say(g, `🏳️‍🌈 You identify as ${sexualityLabel(g.sexuality).toLowerCase()}.`);
+}
+
+// ------------------------------------------------------------ quick revive
+
+/** Gem cost of the next quick revive this life (doubles each time). */
+export function reviveGemCost(g: GameState): number {
+  return QUICK_REVIVE_BASE_GEMS * Math.pow(2, g.revives);
+}
+
+export function canAdRevive(g: GameState): boolean {
+  return g.adRevives < AD_REVIVES_PER_LIFE;
+}
+
+/**
+ * Bring the player back to life on the spot (no time travel). Payment —
+ * gems or a rewarded ad — is handled by the app before calling this.
+ */
+export function quickRevive(g: GameState, method: 'gems' | 'ad'): boolean {
+  if (g.alive) return false;
+  const me = player(g);
+  const cause = me.causeOfDeath;
+  me.deathYear = undefined;
+  me.causeOfDeath = undefined;
+  g.alive = true;
+  delete g.deathCause;
+  delete g.ribbon;
+  if (g.lineage[g.lineage.length - 1]?.id === me.id) g.lineage.pop();
+  // Whatever killed you is treated; you wake up weak but alive.
+  g.illnesses = g.illnesses.filter((i) => i.name !== cause && i.severity < 8);
+  me.stats.health = Math.max(me.stats.health, 45);
+  me.stats.happiness = Math.max(me.stats.happiness, 40);
+  if (method === 'gems') g.revives++;
+  else g.adRevives++;
+  say(g, `💫 You were revived! ${pick(['Paramedics brought you back.', 'You woke up in a hospital bed.', 'Against all odds, your heart started again.'])}`);
+  return true;
 }

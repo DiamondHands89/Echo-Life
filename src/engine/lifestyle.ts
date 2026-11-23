@@ -1,6 +1,6 @@
 // Fame & social media, hobbies, and pets.
 
-import { adjust, clamp, diminish, money, playerAge, player, say, spend } from './core';
+import { adjust, clamp, diminish, money, playerAge, player, say, spend, floorCloseness } from './core';
 import { PET_NAMES } from './names';
 import { ask, defineHandler } from './prompts';
 import { chance, int, pick, random, uid } from './rng';
@@ -232,7 +232,7 @@ export function petsYear(g: GameState): void {
   for (const pet of g.pets) {
     if (!pet.alive) continue;
     const age = g.year - pet.birthYear;
-    pet.closeness = clamp(pet.closeness - int(0, 4));
+    pet.closeness = floorCloseness(pet.closeness, clamp(pet.closeness - int(0, 4)));
     if (age >= pet.lifespan || (age > pet.lifespan * 0.7 && chance(0.15))) {
       pet.alive = false;
       say(g, `🌈 Your ${pet.species.toLowerCase()} ${pet.name} passed away at age ${age}.`);

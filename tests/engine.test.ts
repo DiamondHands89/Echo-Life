@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as E from '../src/engine';
 import type { GameState } from '../src/engine';
 import { pick, random } from '../src/engine/rng';
@@ -143,6 +143,8 @@ describe('family generation', () => {
 });
 
 describe('multiple partners', () => {
+  beforeEach(() => E.setEntitlement('lovers', true));
+  afterEach(() => E.setEntitlement('lovers', false));
   function adult(seed: number) {
     E.seed(seed);
     const g = E.newGame({ startYear: 2000 });
@@ -283,9 +285,106 @@ describe('v2 systems', () => {
   });
 });
 
+describe('paywall', () => {
+  afterEach(() => {
+    for (const p of E.PRODUCTS) E.setEntitlement(p.id, false);
+    E.setFeatureEnabled('tooAdorable', true);
+  });
+  const dollars = (p: string) => Number(p.replace(/[^0-9.]/g, ''));
+
+  it('prices every feature between $1 and $10 and bundles below their items', () => {
+    for (const p of E.PRODUCTS) {
+      expect(dollars(p.price)).toBeGreaterThanOrEqual(1);
+      expect(dollars(p.price)).toBeLessThanOrEqual(10);
+    }
+    for (const b of E.BUNDLES) {
+      expect(b.items.every((id) => E.productById(id)?.category === b.category)).toBe(true);
+      expect(E.bundleSavings(b)).toBeGreaterThan(0);
+    }
+    const covered = new Set(E.BUNDLES.flatMap((b) => b.items));
+    expect(E.PRODUCTS.every((p) => covered.has(p.id))).toBe(true);
+  });
+
+  it('migrates the old Premium purchase to every career', () => {
+    const got = E.migrateEntitlements(['premium', 'timeMachine', 'bogus']);
+    expect(got).toContain('career:music');
+    expect(got).toContain('timeMachine');
+    expect(got).not.toContain('bogus');
+  });
+
+  it('careers are locked individually', () => {
+    E.seed(21);
+    const g = E.newGame({ startYear: 1990 });
+    for (let i = 0; i < 25; i++) { E.ageUp(g); g.pending = []; }
+    g.alive = true;
+    g.money = 1e6;
+    E.startLuxury(g, 'mob', 'crew');
+    expect(g.luxury).toBeNull();
+    E.setEntitlement('career:mob', true);
+    E.startLuxury(g, 'mob', 'crew');
+    expect(g.luxury?.pathId).toBe('mob');
+  });
+
+  it('a second partner requires The Lovers', () => {
+    E.seed(22);
+    const g = E.newGame({ startYear: 1990 });
+    for (let i = 0; i < 25; i++) { E.ageUp(g); g.pending = []; }
+    g.alive = true;
+    for (const r of Object.values(g.relations)) r.romance = undefined;
+    const a = E.createPerson(g, { birthYear: g.year - 25, origin: 'met' });
+    Object.assign(E.relation(g, a.id), { romance: 'partner', closeness: 80 });
+    const b = E.createPerson(g, { birthYear: g.year - 25, origin: 'met' });
+    E.askOut(g, b.id);
+    expect(g.pending.length).toBe(0);
+    expect(g.relations[b.id].romance).toBeUndefined();
+    E.setEntitlement('lovers', true);
+    E.askOut(g, b.id);
+    expect(g.pending.some((p) => p.eventId === 'rel.disclose')).toBe(true);
+  });
+
+  it('Too Adorable keeps relationships in good standing, and can be switched off', () => {
+    E.seed(23);
+    const g = E.newGame({ startYear: 1990 });
+    const id = Object.keys(g.relations)[0];
+    g.relations[id].closeness = 80;
+    E.setEntitlement('tooAdorable', true);
+    E.bump(g, id, -100);
+    expect(g.relations[id].closeness).toBe(E.GOOD_STANDING);
+    for (let i = 0; i < 30; i++) { E.ageUp(g); g.pending = []; if (!g.alive) break; }
+    for (const [pid, r] of Object.entries(g.relations)) {
+      if (r.metYear === 1990 && g.people[pid] && E.isAlive(g.people[pid])) expect(r.closeness).toBeGreaterThanOrEqual(E.GOOD_STANDING);
+    }
+    E.setFeatureEnabled('tooAdorable', false);
+    E.bump(g, id, -100);
+    expect(g.relations[id].closeness).toBe(0);
+  });
+
+  it('quick revive brings the player back without time travel', () => {
+    E.seed(24);
+    const g = E.newGame({ startYear: 1990 });
+    for (let i = 0; i < 30; i++) { E.ageUp(g); g.pending = []; }
+    g.alive = true;
+    const year = g.year;
+    E.die(g, 'a test');
+    expect(g.alive).toBe(false);
+    expect(E.reviveGemCost(g)).toBe(E.QUICK_REVIVE_BASE_GEMS);
+    expect(E.quickRevive(g, 'gems')).toBe(true);
+    expect(g.alive).toBe(true);
+    expect(g.year).toBe(year);
+    expect(E.player(g).deathYear).toBeUndefined();
+    expect(E.reviveGemCost(g)).toBe(E.QUICK_REVIVE_BASE_GEMS * 2);
+    E.die(g, 'a test');
+    expect(E.canAdRevive(g)).toBe(true);
+    E.quickRevive(g, 'ad');
+    E.die(g, 'a test');
+    expect(E.canAdRevive(g)).toBe(false);
+  });
+});
+
 describe('full-life simulation', () => {
   it('plays 150 random lives (with generational continuation) without crashing', () => {
     E.setPremium(true);
+    E.setEntitlement('lovers', true);
     let maxGen = 1;
     for (let s = 1; s <= 150; s++) {
       E.seed(s * 7919);
@@ -318,6 +417,7 @@ describe('full-life simulation', () => {
         expect(Number.isFinite(g.money)).toBe(true);
       }
       maxGen = Math.max(maxGen, g.generation);
+      E.setEntitlement('tooAdorable', s % 3 === 0);
       // State must survive a JSON round trip (save/load).
       expect(JSON.parse(JSON.stringify(g)).playerId).toBe(g.playerId);
     }

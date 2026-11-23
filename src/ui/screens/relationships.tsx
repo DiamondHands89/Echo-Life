@@ -1,12 +1,13 @@
 import { Text, View } from 'react-native';
 import {
   adopt, ageOf, familyOf, familyReunion, findDates, flings, fullName, interactionsFor, inviteToLive, isActiveRomance, isAlive,
-  kinLabel, labelFor, makeFriends, moveInWith, partners, playerAge, money, godAdjustPerson, type FamilyGroup, type GameState,
+  kinLabel, labelFor, makeFriends, moveInWith, partners, playerAge, money, godAdjustPerson, productById, bundleById, type FamilyGroup, type GameState,
 } from '../../engine';
 import { avatar } from '../avatar';
-import { Bar, Button, Info, Pill, Row, Screen, Section } from '../components';
+import { Bar, Button, Info, Pill, Row, Screen, Section, useChoice } from '../components';
+import { AdorableSwitch } from './extras';
 import { useNav } from '../nav';
-import { store, useGame } from '../store';
+import { store, useGame, useStore } from '../store';
 import { useTheme } from '../theme';
 
 const GROUPS: { id: FamilyGroup; title: string }[] = [
@@ -47,6 +48,8 @@ function PersonRow({ id, last, sub }: { id: string; last?: boolean; sub?: string
 export function RelationshipsScreen() {
   const g = useGame();
   const nav = useNav();
+  const choice = useChoice();
+  useStore();
   const age = playerAge(g);
   const fam = familyOf(g, g.playerId).filter((f) => isAlive(g.people[f.id]));
   const famIds = new Set(fam.map((f) => f.id));
@@ -67,6 +70,27 @@ export function RelationshipsScreen() {
         <Row emoji="🎉" title="Attend a family reunion" onPress={() => store.act(familyReunion)} />
         {age >= 5 ? <Row emoji="👋" title="Go out and meet people" onPress={() => store.act((gg) => makeFriends(gg, age < 18 ? 'the park' : 'a local event'))} /> : null}
         <Row emoji="🌳" title="View the family tree" onPress={() => nav.push({ name: 'familyTree' })} last />
+      </Section>
+
+      <Section title="Relationship perks">
+        {store.has('lovers') ? (
+          <Row emoji="💞" title="The Lovers" subtitle="Unlocked: date and marry more than one person" last={false} />
+        ) : (
+          <Row emoji="💞" title="The Lovers" subtitle="Date, partner and marry more than one person at a time" badge={`🔒 ${productById('lovers')!.price}`}
+            onPress={() => choice({ title: '💞 The Lovers', body: productById('lovers')!.desc, options: [
+              { label: `Unlock The Lovers (${productById('lovers')!.price})`, onPick: () => store.buy('lovers') },
+              { label: `Relationships Bundle: + Too Adorable (${bundleById('bundle:relationships')!.price})`, onPick: () => store.buy('bundle:relationships') },
+            ] })} />
+        )}
+        {store.has('tooAdorable') ? (
+          <AdorableSwitch last />
+        ) : (
+          <Row emoji="🥰" title="Too Adorable" subtitle="Relationships never fall out of good standing" badge={`🔒 ${productById('tooAdorable')!.price}`} last
+            onPress={() => choice({ title: '🥰 Too Adorable', body: productById('tooAdorable')!.desc, options: [
+              { label: `Unlock Too Adorable (${productById('tooAdorable')!.price})`, onPick: () => store.buy('tooAdorable') },
+              { label: `Relationships Bundle: + The Lovers (${bundleById('bundle:relationships')!.price})`, onPick: () => store.buy('bundle:relationships') },
+            ] })} />
+        )}
       </Section>
 
       {ps.length ? (

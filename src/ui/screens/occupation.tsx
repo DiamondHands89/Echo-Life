@@ -3,11 +3,14 @@ import { View } from 'react-native';
 import {
   applyForJob, askPromotion, askRaise, availablePrograms, dropOut, enroll, gradeLabel, highestEducation, jobById, jobEligibility,
   jobListings, jobTitle, LUXURY_PATHS, meetCoworker, money, pathById, playerAge, programById, quitJob, retire, slackOff, startLuxury,
-  studyHarder, workHarder, makeFriends, royalTitle, officeTitle, rankName, branchLabel, type ProgramKind,
+  studyHarder, workHarder, makeFriends, royalTitle, officeTitle, rankName, branchLabel, bundleById, bundleSavings, careerEntitlement, productById,
+  type ProgramKind,
 } from '../../engine';
 import { Bar, Info, Row, Screen, Section, useChoice } from '../components';
 import { useNav } from '../nav';
 import { store, useGame, useStore } from '../store';
+
+const careerBundle = bundleById('bundle:careers')!;
 
 export function OccupationScreen() {
   const g = useGame();
@@ -72,7 +75,7 @@ export function OccupationScreen() {
           {lux && g.luxury ? (
             <Row emoji={lux.emoji} title={lux.name} subtitle={lux.ranks[g.luxury.rank]} onPress={() => nav.push({ name: 'luxury' })} last />
           ) : (
-            <Row emoji="👑" title="Explore luxury careers" subtitle="Business, organized crime, spy, assassin, athlete, fighter, movie star, music superstar" badge={store.premium ? undefined : 'PREMIUM'} onPress={() => nav.push({ name: 'luxury' })} last />
+            <Row emoji="👑" title="Explore luxury careers" subtitle="Business, organized crime, spy, assassin, athlete, fighter, movie star, music superstar" badge={store.ownsAll(careerBundle.items) ? undefined : 'PAID'} onPress={() => nav.push({ name: 'luxury' })} last />
           )}
         </Section>
       ) : null}
@@ -185,23 +188,34 @@ export function LuxuryScreen() {
   }
   return (
     <Screen title="Luxury Careers">
-      {!s.premium ? (
+      {!s.ownsAll(careerBundle.items) ? (
         <Section>
-          <Row emoji="👑" title="Unlock Echo Life Premium" subtitle="Get every luxury career, in every generation" onPress={() => nav.push({ name: 'premium' })} last />
+          <Row emoji="💼" title={`Careers Bundle — all 8 for ${careerBundle.price}`} subtitle={`Or unlock careers one at a time. Save ${bundleSavings(careerBundle)}% with the bundle.`} onPress={() => nav.push({ name: 'premium' })} last />
         </Section>
       ) : null}
       {LUXURY_PATHS.map((p) => {
         const why = p.requirement(g);
+        const product = productById(careerEntitlement(p.id))!;
+        const owned = s.has(product.id);
         return (
           <Section key={p.id}>
             <Row
               emoji={p.emoji}
               title={p.name}
               subtitle={`${p.desc}${why ? `\n⚠️ ${why}` : ''}`}
-              badge={s.premium ? undefined : '🔒'}
+              badge={owned ? undefined : `🔒 ${product.price}`}
               last
               onPress={() => {
-                if (!s.premium) return nav.push({ name: 'premium' });
+                if (!owned) {
+                  return choice({
+                    title: `${p.emoji} ${p.name}`,
+                    body: product.desc,
+                    options: [
+                      { label: `Unlock ${p.name} (${product.price})`, onPick: () => s.buy(product.id) },
+                      { label: `Careers Bundle — all 8 (${careerBundle.price})`, onPick: () => s.buy(careerBundle.id) },
+                    ],
+                  });
+                }
                 choice({
                   title: `${p.emoji} ${p.name}`,
                   body: 'Choose your path:',

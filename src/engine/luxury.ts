@@ -1,5 +1,6 @@
 // Premium "luxury" side careers: business owner, organized crime, spy,
-// assassin, pro athlete and pro fighter. Gated behind the premium entitlement.
+// assassin, pro athlete, pro fighter, movie star and music superstar. Each
+// career is its own paid unlock (or part of the Careers bundle).
 
 import { adjust, clamp, diminish, isAlive, money, playerAge, player, say, spend } from './core';
 import { arrest } from './crime';
@@ -8,15 +9,17 @@ import { CITIES } from './names';
 import { ask, defineHandler } from './prompts';
 import { chance, int, normal, pick } from './rng';
 import type { GameState, LuxuryState } from './types';
-import { hasEntitlement, setEntitlement } from './entitlements';
+import { careerEntitlement, hasEntitlement, PRODUCTS, setEntitlement } from './entitlements';
 
 // ------------------------------------------------------------- entitlement
 
+/** Grant or revoke every luxury career (used by tests and tooling). */
 export function setPremium(v: boolean): void {
-  setEntitlement('premium', v);
+  PRODUCTS.filter((p) => p.category === 'careers').forEach((p) => setEntitlement(p.id, v));
 }
-export function hasPremium(): boolean {
-  return hasEntitlement('premium');
+
+export function ownsCareer(pathId: string): boolean {
+  return hasEntitlement(careerEntitlement(pathId));
 }
 
 // ------------------------------------------------------------------ model
@@ -944,8 +947,8 @@ export const pathById = (id: string) => LUXURY_PATHS.find((p) => p.id === id);
 export function startLuxury(g: GameState, pathId: string, variant: string): void {
   const path = pathById(pathId);
   if (!path) return;
-  if (!hasPremium()) {
-    say(g, `🔒 ${path.name} is a Premium career. Unlock Premium to play it.`);
+  if (!ownsCareer(pathId)) {
+    say(g, `🔒 ${path.name} is a paid career. Unlock it in the Store.`);
     return;
   }
   if (g.luxury) {

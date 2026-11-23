@@ -1,6 +1,7 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 import {
-  CHALLENGES, godAdjustStat, godClearAddictions, godCureAll, player, PRODUCTS, RIBBONS, type Stats,
+  BUNDLES, bundleSavings, CATEGORIES, CHALLENGES, GEM_PACKS, GEMS_PER_CHALLENGE, GEMS_PER_LIFE, godAdjustStat, godClearAddictions, godCureAll,
+  player, PRODUCTS, RIBBONS, type Stats,
 } from '../../engine';
 import { Button, Info, Pill, Row, Screen, Section } from '../components';
 import { useNav } from '../nav';
@@ -14,17 +15,79 @@ export function StoreScreen() {
   return (
     <Screen title="Store">
       <Text style={{ fontSize: 15, textAlign: 'center', color: t.sub, marginBottom: 16 }}>One-time unlocks that last for every life and generation.</Text>
-      {PRODUCTS.map((p) => (
-        <Section key={p.id}>
-          <Row emoji={p.emoji} title={p.name} subtitle={p.desc} right={s.has(p.id) ? <Pill text="OWNED" color={t.success} /> : undefined} last={s.has(p.id)} />
-          {!s.has(p.id) ? <View style={{ padding: 14, paddingTop: 4 }}><Button title={`Unlock for ${p.price}`} onPress={() => s.buy(p.id)} /></View> : null}
-        </Section>
-      ))}
+
+      <Section title="Gems" note={`Spend gems on quick revives. You also earn ${GEMS_PER_LIFE} 💎 per life and ${GEMS_PER_CHALLENGE} 💎 per completed challenge.`}>
+        <Row emoji="💎" title={`${s.gems} gems`} subtitle="Your balance" />
+        {GEM_PACKS.map((p, i) => (
+          <Row key={p.id} emoji="💎" title={`${p.gems} gems`} subtitle={p.label} right={<PriceTag price={p.price} onPress={() => s.buyGems(p.id)} />} last={i === GEM_PACKS.length - 1} />
+        ))}
+      </Section>
+
+      <Section title="Bundles">
+        {BUNDLES.map((b, i) => {
+          const owned = s.ownsAll(b.items);
+          return (
+            <Row
+              key={b.id}
+              emoji={b.emoji}
+              title={b.name}
+              subtitle={`${b.desc} Save ${bundleSavings(b)}%.`}
+              right={owned ? <Pill text="OWNED" color={t.success} /> : <PriceTag price={b.price} onPress={() => s.buy(b.id)} />}
+              last={i === BUNDLES.length - 1}
+            />
+          );
+        })}
+      </Section>
+
+      {CATEGORIES.map((c) => {
+        const items = PRODUCTS.filter((p) => p.category === c.id);
+        return (
+          <Section key={c.id} title={`${c.emoji} ${c.label}`}>
+            {items.map((p, i) => (
+              <View key={p.id}>
+                <Row
+                  emoji={p.emoji}
+                  title={p.name}
+                  subtitle={p.desc}
+                  right={s.has(p.id) ? <Pill text="OWNED" color={t.success} /> : <PriceTag price={p.price} onPress={() => s.buy(p.id)} />}
+                  last={i === items.length - 1 && !(p.id === 'tooAdorable' && s.has(p.id))}
+                />
+                {p.id === 'tooAdorable' && s.has(p.id) ? <AdorableSwitch last={i === items.length - 1} /> : null}
+              </View>
+            ))}
+          </Section>
+        );
+      })}
+
       <Button title="Restore purchases" kind="secondary" onPress={() => s.restore()} />
       {PURCHASES_ARE_STUBBED ? (
         <Text style={{ color: t.sub, fontSize: 12, textAlign: 'center', marginTop: 16 }}>Development build: purchases are simulated and no payment is taken.</Text>
       ) : null}
     </Screen>
+  );
+}
+
+function PriceTag({ price, onPress }: { price: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Buy for ${price}`} style={{ backgroundColor: t.accent, borderRadius: 10, paddingVertical: 7, paddingHorizontal: 12, marginLeft: 8 }}>
+      <Text style={{ color: t.accentText, fontWeight: '800' }}>{price}</Text>
+    </Pressable>
+  );
+}
+
+export function AdorableSwitch({ last }: { last?: boolean }) {
+  const s = useStore();
+  const on = s.enabled('tooAdorable');
+  return (
+    <Row
+      emoji={on ? '🥰' : '😈'}
+      title={on ? 'Too Adorable is ON' : 'Too Adorable is OFF'}
+      subtitle={on ? 'Relationships stay in good standing. Tap to allow drama.' : 'Relationships can sour as usual. Tap to switch back on.'}
+      right={<Switch value={on} onValueChange={(v) => s.setEnabled('tooAdorable', v)} />}
+      onPress={() => s.setEnabled('tooAdorable', !on)}
+      last={last}
+    />
   );
 }
 
@@ -61,7 +124,7 @@ export function GodModeScreen() {
     return (
       <Screen title="God Mode">
         <Info>{"God Mode lets you edit your stats, cure illnesses and addictions, and reshape any relationship (from each person's profile)."}</Info>
-        <Button title="Get God Mode" onPress={() => nav.push({ name: 'premium' })} />
+        <Button title="Get God Mode in the Store" onPress={() => nav.push({ name: 'premium' })} />
       </Screen>
     );
   }

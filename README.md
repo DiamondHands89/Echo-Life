@@ -9,7 +9,7 @@ It's in the same genre as other life sims, with two big differences:
    in-laws and step-relatives. Families often share a multigenerational household.
    Relatives marry, have babies, feud, lend money, take you in if your parents die,
    pay for your tuition, invest in your business, and leave you inheritances.
-2. **Multiple romantic partners and spouses.** Polyamory is consent-based. Every
+2. **Multiple romantic partners and spouses** (unlocked with **The Lovers**). Polyamory is consent-based. Every
    partner has an *openness* trait and tracks two things: whether they **know** about
    your other partners and whether they **accept** a non-exclusive relationship.
    - Be honest and ask for everyone's blessing, or keep it secret and risk being found out.
@@ -27,7 +27,7 @@ It's in the same genre as other life sims, with two big differences:
 | Relationships | Family, friends, best friends, enemies, flings, partners, fiancé(e)s, spouses, exes; dating app or family matchmaking; babies & adoption |
 | Education | Elementary → middle → high school, GED, university (16 majors), community college, trade school (10 trades), online/part-time certifications (12), graduate school (law, medicine, MBA, PhD, master's, pharmacy, vet) |
 | Careers | 59 jobs incl. part-time teen jobs, trades, certificate jobs, degree careers, talent careers; interviews, promotions, raises, layoffs, retirement & pension |
-| **Luxury careers (Premium)** | Business owner (9 business types; family can invest), organized crime, secret agent, assassin, pro athlete (6 sports), pro fighter (boxing/MMA/kickboxing), movie star (5 genres), music superstar (6 genres) |
+| **Luxury careers (paid)** | Business owner (9 business types; family can invest), organized crime, secret agent, assassin, pro athlete (6 sports), pro fighter (boxing/MMA/kickboxing), movie star (5 genres), music superstar (6 genres) |
 | Money & assets | Houses, cars, luxury goods, mortgages/loans, upkeep, appreciation, taxes, living costs |
 | Health & activities | Gym, running, meditation, library, doctor, therapy, spa, vacations, clubbing, volunteering, worship, plastic surgery, diets, lottery, casino; illnesses |
 | Random events | 26 choice-driven life events, many involving the extended family |
@@ -46,7 +46,7 @@ It's in the same genre as other life sims, with two big differences:
 | Fertility | IVF with a partner, donor IVF for solo parents, surrogacy, twins |
 | Ribbons & challenges | A ribbon at every death (21 kinds), a trophy case across lives, and 9 challenges with scenario setups |
 | Custom scenarios | Choose country, family wealth, family size, royal birth, sexuality and religion when starting a life |
-| Paid extras | **Premium** (8 luxury careers), **Time Machine** (go back up to 5 years when you die), **God Mode** (edit stats, cure illness/addiction, reshape relationships) |
+| Paid extras | See *Monetization* below: itemized careers, The Lovers, Too Adorable, Time Machine, God Mode, bundles, gems and quick revives |
 
 ## Running it
 
@@ -67,17 +67,45 @@ npm run balance       # ribbon / milestone distribution across 200 random lives
 npm run lint
 ```
 
-## In-app purchases
+## Monetization
 
-Three one-time unlocks: **Premium** (luxury careers), **Time Machine** and **God Mode**.
-Purchases are currently **stubbed** in `src/ui/purchases.ts`: the unlock buttons grant
-the feature without charging. To ship real payments:
+Every paid feature is a separate one-time unlock priced between $1 and $10, and
+each category has a discounted bundle. Purchases are **stubbed** in
+`src/ui/purchases.ts` (unlocks are granted without charging) and rewarded ads are
+**stubbed** in `src/ui/ads.ts` (a placeholder ad with a 5-second countdown).
 
-1. Create non-consumable products `echo_life_premium`, `echo_life_time_machine` and
-   `echo_life_god_mode` in App Store Connect and Google Play Console.
+| Category | Feature | Price |
+| --- | --- | --- |
+| Careers | Business Owner, Organized Crime, Secret Agent, Assassin, Movie Star, Music Superstar | $2.99 each |
+| Careers | Pro Athlete, Pro Fighter | $1.99 each |
+| Relationships | **The Lovers** — more than one partner/spouse at a time (free players can have one) | $3.99 |
+| Relationships | **Too Adorable** — relationships never fall below good standing (50%); nobody breaks up with you, divorces you or becomes your enemy. Has an on/off switch | $2.99 |
+| Abilities | Time Machine — go back up to 5 years when you die | $3.99 |
+| Abilities | God Mode — edit stats, cure illness/addiction, reshape relationships | $4.99 |
+
+| Bundle | Contents | Price |
+| --- | --- | --- |
+| Careers Bundle | All 8 careers | $9.99 |
+| Relationships Bundle | The Lovers + Too Adorable | $5.99 |
+| Abilities Bundle | Time Machine + God Mode | $6.99 |
+
+**Gems** (consumable): 50 for $1.99, 150 for $4.99, 350 for $9.99. Players also earn
+5 gems per finished life and 20 per completed challenge.
+
+**Quick revive** (on the death screen, separate from the Time Machine): come back to
+life immediately at the same age, either for gems (30, doubling with each gem
+revive in the same life) or by watching a rewarded ad (once per life).
+
+To ship real payments and ads:
+
+1. Create one non-consumable product per feature and per bundle, and one consumable per
+   gem pack, in App Store Connect and Google Play Console (`storeProductId()` gives the ids).
 2. Replace `purchase()` / `restorePurchases()` with a billing SDK such as RevenueCat
-   (`react-native-purchases`). That requires a development build (`eas build`) rather than Expo Go.
-3. Set `PURCHASES_ARE_STUBBED = false`.
+   (`react-native-purchases`), and `store.showRewardedAd()` with an ad SDK such as
+   `react-native-google-mobile-ads`. Both need a development build (`eas build`) rather than Expo Go.
+3. Set `PURCHASES_ARE_STUBBED` / `ADS_ARE_STUBBED` to `false`.
+
+Players who bought the earlier single "Premium" unlock are migrated to all 8 careers.
 
 Countries in the game are fictional, so their laws can be designed for gameplay
 without misrepresenting any real country's legal system.
