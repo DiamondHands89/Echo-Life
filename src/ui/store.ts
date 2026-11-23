@@ -271,10 +271,17 @@ class GameStore {
 
   /** Buy a single feature or a bundle. */
   async buy(id: string): Promise<boolean> {
-    const items: Entitlement[] = bundleById(id)?.items ?? (productById(id) ? [id as Entitlement] : []);
+    const bundle = bundleById(id);
+    const items: Entitlement[] = bundle?.items ?? (productById(id) ? [id as Entitlement] : []);
     if (!items.length) return false;
     const ok = await purchase(id);
-    if (ok) await this.grant(items);
+    if (ok) {
+      if (bundle?.gems) {
+        this.gems += bundle.gems;
+        this.persistWallet();
+      }
+      await this.grant(items);
+    }
     return ok;
   }
 

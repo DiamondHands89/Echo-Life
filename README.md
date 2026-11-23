@@ -88,6 +88,7 @@ each category has a discounted bundle. Purchases are **stubbed** in
 | Careers Bundle | All 8 careers | $9.99 |
 | Relationships Bundle | The Lovers + Too Adorable | $5.99 |
 | Abilities Bundle | Time Machine + God Mode | $6.99 |
+| Everything Bundle | All 12 features + 100 gems | $19.99 |
 
 **Gems** (consumable): 50 for $1.99, 150 for $4.99, 350 for $9.99. Players also earn
 5 gems per finished life and 20 per completed challenge.

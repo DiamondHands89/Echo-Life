@@ -31,7 +31,7 @@ export function StoreScreen() {
               key={b.id}
               emoji={b.emoji}
               title={b.name}
-              subtitle={`${b.desc} Save ${bundleSavings(b)}%.`}
+              subtitle={`${b.desc} Save ${bundleSavings(b)}%${b.gems ? ' on the features alone' : ''}.`}
               right={owned ? <Pill text="OWNED" color={t.success} /> : <PriceTag price={b.price} onPress={() => s.buy(b.id)} />}
               last={i === BUNDLES.length - 1}
             />

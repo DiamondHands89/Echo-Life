@@ -26,8 +26,11 @@ export interface Bundle {
   name: string;
   emoji: string;
   price: string;
-  category: Category;
+  /** Omitted for the cross-category Everything Bundle. */
+  category?: Category;
   items: Entitlement[];
+  /** Gems included with the bundle. */
+  gems?: number;
   desc: string;
 }
 
@@ -66,6 +69,7 @@ export const BUNDLES: Bundle[] = [
   { id: 'bundle:careers', name: 'Careers Bundle', emoji: '💼', price: '$9.99', category: 'careers', items: PRODUCTS.filter((p) => p.category === 'careers').map((p) => p.id), desc: 'All 8 luxury careers.' },
   { id: 'bundle:relationships', name: 'Relationships Bundle', emoji: '💞', price: '$5.99', category: 'relationships', items: ['lovers', 'tooAdorable'], desc: 'The Lovers + Too Adorable.' },
   { id: 'bundle:abilities', name: 'Abilities Bundle', emoji: '✨', price: '$6.99', category: 'abilities', items: ['timeMachine', 'godMode'], desc: 'Time Machine + God Mode.' },
+  { id: 'bundle:everything', name: 'Everything Bundle', emoji: '🌟', price: '$19.99', items: PRODUCTS.map((p) => p.id), gems: 100, desc: 'Every career, relationship feature and ability, plus 100 gems.' },
 ];
 
 export const GEM_PACKS: GemPack[] = [

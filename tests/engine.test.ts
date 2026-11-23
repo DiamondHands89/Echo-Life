@@ -298,9 +298,12 @@ describe('paywall', () => {
       expect(dollars(p.price)).toBeLessThanOrEqual(10);
     }
     for (const b of E.BUNDLES) {
-      expect(b.items.every((id) => E.productById(id)?.category === b.category)).toBe(true);
+      if (b.category) expect(b.items.every((id) => E.productById(id)?.category === b.category)).toBe(true);
       expect(E.bundleSavings(b)).toBeGreaterThan(0);
     }
+    const all = E.bundleById('bundle:everything')!;
+    expect(all.items.length).toBe(E.PRODUCTS.length);
+    expect(all.gems).toBe(100);
     const covered = new Set(E.BUNDLES.flatMap((b) => b.items));
     expect(E.PRODUCTS.every((p) => covered.has(p.id))).toBe(true);
   });
