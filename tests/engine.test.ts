@@ -202,10 +202,13 @@ describe('multiple partners', () => {
   it('keeping it secret marks existing partners as not knowing', () => {
     const g = adult(8);
     const a = partner(g, 0);
-    E.askOut(g, a.id);
+    for (let i = 0; i < 8 && g.relations[a.id].romance !== 'partner'; i++) E.askOut(g, a.id);
+    expect(g.relations[a.id].romance).toBe('partner');
     const b = partner(g, 0);
-    E.askOut(g, b.id);
-    answer(g, 'rel.disclose', 1); // secret
+    for (let i = 0; i < 8 && g.relations[b.id]?.romance !== 'partner'; i++) {
+      E.askOut(g, b.id);
+      answer(g, 'rel.disclose', 1); // secret
+    }
     expect(E.partners(g).length).toBe(2);
     expect(g.relations[a.id].knows).toBe(false);
   });
@@ -522,6 +525,34 @@ describe('school, work, household and mini-games', () => {
   it('lists football among the sports', () => {
     expect(E.HOBBIES.find((h) => h.id === 'soccer')?.label).toMatch(/Football/);
     expect(E.pathById('athlete')!.variants.map((v) => v.label).join(' ')).toMatch(/Football \(Soccer\)/);
+  });
+});
+
+describe('diary and dilemmas', () => {
+  it('writes a diary entry for every single year of a life', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      E.seed(seed * 131);
+      const g = E.newGame({ startYear: 1950 });
+      while (g.alive) {
+        while (g.pending.length) E.resolvePrompt(g, g.pending[0].key, Math.floor(random() * g.pending[0].choices.length));
+        E.ageUp(g);
+      }
+      while (g.pending.length) E.resolvePrompt(g, g.pending[0].key, 0);
+      const years = new Set(g.log.filter((e) => e.lines.length).map((e) => e.year));
+      for (let y = 1950; y <= g.year; y++) expect(years.has(y), `seed ${seed}, year ${y}`).toBe(true);
+    }
+  });
+
+  it('has a wide range of dilemmas and runs delayed consequences', () => {
+    expect(E.DILEMMA_COUNT).toBeGreaterThanOrEqual(30);
+    E.seed(51);
+    const g = E.newGame({ startYear: 2000 });
+    const before = g.karma;
+    E.later(g, 0, 'c_safety_accident');
+    E.consequencesYear(g);
+    expect(g.karma).toBeLessThan(before);
+    expect(g.consequences?.length ?? 0).toBe(0);
+    expect(E.quietYearLine(g)).toMatch(/^📔 /);
   });
 });
 

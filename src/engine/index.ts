@@ -26,5 +26,7 @@ export * from './household';
 export * from './realworld';
 export * from './rosters';
 export * from './minigames';
+export * from './dilemmas';
+export * from './diary';
 export { resolvePrompt, ask, notice } from './prompts';
 export { seed } from './rng';

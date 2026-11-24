@@ -30,7 +30,7 @@ It's in the same genre as other life sims, with two big differences:
 | **Luxury careers (paid)** | Business owner (9 business types; family can invest), organized crime, secret agent, assassin, pro athlete (6 sports), pro fighter (boxing/MMA/kickboxing), movie star (5 genres), music superstar (6 genres) |
 | Money & assets | Houses, cars, luxury goods, mortgages/loans, upkeep, appreciation, taxes, living costs |
 | Health & activities | Gym, running, meditation, library, doctor, therapy, spa, vacations, clubbing, volunteering, worship, plastic surgery, diets, lottery, casino; illnesses |
-| Random events | 26 choice-driven life events, many involving the extended family |
+| Random events & moral dilemmas | 26 life events plus 37 moral dilemmas across childhood, school, work, family, relationships, politics, the military, royalty and fame. Some choices come back years later (a lie surfaces, a cover-up is exposed, a whistleblower case pays out). Every year gets a diary entry, even quiet ones |
 | Crime & prison | 8 crimes, trials with lawyers (family can pay), prison life, gangs, appeals, parole, escapes, fugitives |
 | Fame & social media | Followers, viral posts, sponsorships, verification, fame tiers |
 | Pets & hobbies | 8 species, 20 hobbies with skill levels and competitions |
@@ -78,6 +78,7 @@ npm run typecheck
 npm run sim           # print a full simulated life to the console
 npm run longevity     # lifespan under passive vs. careful play (balance check)
 npm run balance       # ribbon / milestone distribution across 200 random lives
+npx tsx scripts/dilemma-stats.ts  # how often each moral dilemma comes up
 npm run lint
 ```
 

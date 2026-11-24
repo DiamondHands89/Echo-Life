@@ -23,6 +23,8 @@ import { AD_REVIVES_PER_LIFE, QUICK_REVIVE_BASE_GEMS } from './entitlements';
 import { religionLabel } from './faiths';
 import { describeHouseholdFinances, householdFinanceYear } from './household';
 import { ensureRosters } from './rosters';
+import { consequencesYear } from './dilemmas';
+import { diaryYear } from './diary';
 
 export interface NewLifeOptions {
   first?: string;
@@ -224,11 +226,14 @@ export function ageUp(g: GameState): void {
   ensureRosters(g);
   conscriptionCheck(g);
   comingOutCheck(g);
+  consequencesYear(g);
   randomEvents(g);
   applyAdorable(g);
   trackMilestones(g);
   checkChallenge(g);
   checkDeath(g);
+  // Every year gets a diary entry, even an uneventful one.
+  diaryYear(g);
 }
 
 export function checkDeath(g: GameState): void {

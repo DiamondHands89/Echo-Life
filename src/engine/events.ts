@@ -10,14 +10,14 @@ import { ask, defineHandler, type Ctx } from './prompts';
 import { chance, int, pick, pickWeighted, random } from './rng';
 import type { GameState, Person } from './types';
 
-interface Built {
+export interface Built {
   title: string;
   body: string;
   choices: string[];
   ctx?: Ctx;
 }
 
-interface LifeEvent {
+export interface LifeEvent {
   id: string;
   minAge: number;
   maxAge: number;
@@ -32,7 +32,7 @@ interface LifeEvent {
 
 const living = (g: GameState, f: FamilyMember) => isAlive(g.people[f.id]);
 
-function relatives(g: GameState, test: (f: FamilyMember, p: Person) => boolean): { f: FamilyMember; p: Person }[] {
+export function relatives(g: GameState, test: (f: FamilyMember, p: Person) => boolean): { f: FamilyMember; p: Person }[] {
   return familyOf(g, g.playerId)
     .filter((f) => living(g, f))
     .map((f) => ({ f, p: g.people[f.id] }))
@@ -609,11 +609,20 @@ const EVENTS: LifeEvent[] = [
 
 for (const e of EVENTS) defineHandler(`ev.${e.id}`, e.resolve);
 
+/** Add more random events (e.g. the moral dilemmas in dilemmas.ts). */
+export function registerEvents(list: LifeEvent[]): void {
+  for (const e of list) {
+    if (EVENTS.some((x) => x.id === e.id)) continue;
+    EVENTS.push(e);
+    defineHandler(`ev.${e.id}`, e.resolve);
+  }
+}
+
 export function randomEvents(g: GameState): void {
   if (g.crime.prison) return;
   const age = playerAge(g);
-  let n = chance(0.7) ? 1 : 0;
-  if (chance(0.15)) n++;
+  let n = chance(0.75) ? 1 : 0;
+  if (chance(0.2)) n++;
   const used = new Set<string>();
   for (let i = 0; i < n; i++) {
     const hist = (g.eventHistory ??= {});
@@ -623,7 +632,7 @@ export function randomEvents(g: GameState): void {
       if (last === undefined) return true;
       return !e.once && g.year - last >= (e.cooldown ?? 4);
     });
-    for (let tries = 0; tries < 4; tries++) {
+    for (let tries = 0; tries < 8; tries++) {
       const e = pickWeighted(pool, (x) => x.weight);
       if (!e) break;
       used.add(e.id);
@@ -636,4 +645,4 @@ export function randomEvents(g: GameState): void {
   }
 }
 
-export const EVENT_COUNT = EVENTS.length;
+export const eventCount = () => EVENTS.length;

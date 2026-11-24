@@ -294,6 +294,8 @@ export interface GameState {
   challengeDone?: boolean;
   /** Ribbon awarded at death. */
   ribbon?: string;
+  /** Delayed consequences of past choices, resolved when their year comes. */
+  consequences?: { year: number; id: string; ctx: Record<string, unknown> }[];
   /** People at your school and workplace. */
   school?: Roster;
   work?: Roster;
