@@ -50,9 +50,10 @@ export function StoreScreen() {
                   title={p.name}
                   subtitle={p.desc}
                   right={s.has(p.id) ? <Pill text="OWNED" color={t.success} /> : <PriceTag price={p.price} onPress={() => s.buy(p.id)} />}
-                  last={i === items.length - 1 && !(p.id === 'tooAdorable' && s.has(p.id))}
+                  last={i === items.length - 1 && !((p.id === 'tooAdorable' || p.id === 'realWorld') && s.has(p.id))}
                 />
                 {p.id === 'tooAdorable' && s.has(p.id) ? <AdorableSwitch last={i === items.length - 1} /> : null}
+                {p.id === 'realWorld' && s.has(p.id) ? <RealWorldSwitch last={i === items.length - 1} /> : null}
               </View>
             ))}
           </Section>
@@ -86,6 +87,21 @@ export function AdorableSwitch({ last }: { last?: boolean }) {
       subtitle={on ? 'Relationships stay in good standing. Tap to allow drama.' : 'Relationships can sour as usual. Tap to switch back on.'}
       right={<Switch value={on} onValueChange={(v) => s.setEnabled('tooAdorable', v)} />}
       onPress={() => s.setEnabled('tooAdorable', !on)}
+      last={last}
+    />
+  );
+}
+
+export function RealWorldSwitch({ last }: { last?: boolean }) {
+  const s = useStore();
+  const on = s.enabled('realWorld');
+  return (
+    <Row
+      emoji={on ? '🗺️' : '🏝️'}
+      title={on ? 'The Real World is ON' : 'The Real World is OFF'}
+      subtitle={on ? 'New lives and moves use real places and laws. Your current life stays where it is.' : 'New lives use the fictional countries. Tap to switch back on.'}
+      right={<Switch value={on} onValueChange={(v) => s.setEnabled('realWorld', v)} />}
+      onPress={() => s.setEnabled('realWorld', !on)}
       last={last}
     />
   );

@@ -2,18 +2,21 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import {
   applyForJob, askPromotion, askRaise, availablePrograms, dropOut, enroll, gradeLabel, highestEducation, jobById, jobEligibility,
-  jobListings, jobTitle, LUXURY_PATHS, meetCoworker, money, pathById, playerAge, programById, quitJob, retire, slackOff, startLuxury,
-  studyHarder, workHarder, makeFriends, royalTitle, officeTitle, rankName, branchLabel, bundleById, bundleSavings, careerEntitlement, productById,
+  jobListings, jobTitle, LUXURY_PATHS, money, pathById, playerAge, programById, quitJob, retire, slackOff, startLuxury,
+  studyHarder, workHarder, rosterPeople, roleLabel, ageOf, royalTitle, officeTitle, rankName, branchLabel, bundleById, bundleSavings, careerEntitlement, productById,
   type ProgramKind,
 } from '../../engine';
 import { Bar, Info, Row, Screen, Section, useChoice } from '../components';
 import { useNav } from '../nav';
 import { store, useGame, useStore } from '../store';
+import { usePlayAction } from '../minigames';
+import { avatar } from '../avatar';
 
 const careerBundle = bundleById('bundle:careers')!;
 
 export function OccupationScreen() {
   const g = useGame();
+  const playAction = usePlayAction();
   const nav = useNav();
   const age = playerAge(g);
   const ed = g.education;
@@ -30,9 +33,8 @@ export function OccupationScreen() {
           <>
             <Row emoji="🏫" title={school.name} subtitle={`${ed.enrolled!.yearsLeft} year(s) left · Grades: ${gradeLabel(ed.enrolled!.grades)}`} />
             <View style={{ paddingHorizontal: 14, paddingBottom: 8 }}><Bar value={ed.enrolled!.grades} /></View>
-            <Row emoji="📚" title="Study harder" onPress={() => store.act(studyHarder)} />
+            <Row emoji="📚" title="Study harder" subtitle="🎮 Mini-game" onPress={() => playAction('study', (gg, perf) => studyHarder(gg, perf))} />
             <Row emoji="😎" title="Slack off" onPress={() => store.act(slackOff)} />
-            <Row emoji="🤝" title="Make friends with classmates" onPress={() => store.act((gg) => makeFriends(gg, 'school'))} />
             {age >= 16 || school.kind !== 'school' ? <Row emoji="🚪" title="Drop out" danger onPress={() => store.act(dropOut)} /> : null}
           </>
         ) : (
@@ -41,6 +43,8 @@ export function OccupationScreen() {
         {online ? <Row emoji="💻" title={online.name} subtitle={`Online · ${ed.online!.yearsLeft} year left · ${gradeLabel(ed.online!.grades)}`} /> : null}
         {age >= 16 ? <Row emoji="🎓" title="Browse programs" subtitle="University, community college, trade school, online certifications, grad school" onPress={() => nav.push({ name: 'education' })} last /> : null}
       </Section>
+
+      {g.school ? <RosterSection which="school" /> : null}
 
       {age >= 13 ? (
         <Section title="Job">
@@ -51,7 +55,6 @@ export function OccupationScreen() {
               <Row emoji="💪" title="Work harder" onPress={() => store.act(workHarder)} />
               <Row emoji="📈" title="Ask for a promotion" onPress={() => store.act(askPromotion)} />
               <Row emoji="💵" title="Ask for a raise" onPress={() => store.act(askRaise)} />
-              <Row emoji="☕" title="Socialize with coworkers" onPress={() => store.act(meetCoworker)} />
               {age >= 55 && !jd.partTime ? <Row emoji="🏖️" title="Retire" onPress={() => store.act(retire)} /> : null}
               <Row emoji="👋" title="Quit" danger onPress={() => store.act(quitJob)} last />
             </>
@@ -61,6 +64,8 @@ export function OccupationScreen() {
           <Row emoji="📋" title={age < 18 ? 'Part-time jobs' : 'Job listings'} onPress={() => nav.push({ name: 'jobs' })} last />
         </Section>
       ) : null}
+
+      {g.work ? <RosterSection which="work" /> : null}
 
       {age >= 16 || g.royal ? (
         <Section title="Public service">
@@ -163,6 +168,7 @@ export function JobsScreen() {
 
 export function LuxuryScreen() {
   const g = useGame();
+  const playAction = usePlayAction();
   const s = useStore();
   const nav = useNav();
   const choice = useChoice();
@@ -180,7 +186,7 @@ export function LuxuryScreen() {
         </Section>
         <Section title="Actions">
           {path.actions(g, ls).map((a, i, arr) => (
-            <Row key={a.id} title={a.label} danger={['leave', 'quit', 'retire', 'sell'].includes(a.id)} last={i === arr.length - 1} onPress={() => store.act((gg) => gg.luxury && a.run(gg, gg.luxury))} />
+            <Row key={a.id} title={a.label} danger={['leave', 'quit', 'retire', 'sell'].includes(a.id)} last={i === arr.length - 1} subtitle={a.game ? '🎮 Mini-game' : undefined} onPress={() => playAction(a.game, (gg, perf) => { if (gg.luxury) a.run(gg, gg.luxury, perf); })} />
           ))}
         </Section>
       </Screen>
@@ -234,5 +240,31 @@ export function LuxuryScreen() {
         );
       })}
     </Screen>
+  );
+}
+
+/** Classmates & teachers, or coworkers & bosses — visible before you interact. */
+function RosterSection({ which }: { which: 'school' | 'work' }) {
+  const g = useGame();
+  const nav = useNav();
+  const people = rosterPeople(g, which);
+  const order = which === 'school' ? ['principal', 'teacher', 'professor', 'instructor', 'classmate'] : ['executive', 'manager', 'coworker'];
+  people.sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
+  return (
+    <Section title={which === 'school' ? 'Teachers & classmates' : 'Bosses & coworkers'} note="Tap someone to see them and interact.">
+      {people.map((m, i) => {
+        const r = g.relations[m.id];
+        return (
+          <Row
+            key={m.id}
+            emoji={avatar(m.person, ageOf(g, m.person))}
+            title={m.name}
+            subtitle={`${roleLabel(g, m.role, m.subject)} · ${ageOf(g, m.person)}${r ? ` · ${r.closeness}% close` : ' · not met yet'}`}
+            last={i === people.length - 1}
+            onPress={() => nav.push({ name: 'person', id: m.id })}
+          />
+        );
+      })}
+    </Section>
   );
 }

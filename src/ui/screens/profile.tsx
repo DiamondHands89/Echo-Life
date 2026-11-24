@@ -1,4 +1,4 @@
-import { currentCountry, fameTier, fullName, highestEducation, money, netWorth, playerAge, player, religionLabel, royalTitle, sexualityLabel, challengeById } from '../../engine';
+import { currentCountry, placeName, fameTier, fullName, highestEducation, money, netWorth, playerAge, player, religionLabel, royalTitle, sexualityLabel, challengeById } from '../../engine';
 import { Bar, Row, Screen, Section, useChoice } from '../components';
 import { useNav } from '../nav';
 import { store, useGame, useStore } from '../store';
@@ -15,7 +15,7 @@ export function ProfileScreen() {
     <Screen title="Profile">
       <Section title={fullName(me)}>
         <Row emoji="🎂" title={`Age ${playerAge(g)} · born ${me.birthYear}`} subtitle={`Generation ${g.generation}${g.royal ? ` · ${royalTitle(g)} of the ${g.royal.house}` : ''}`} />
-        <Row emoji={currentCountry(g).emoji} title={currentCountry(g).name} onPress={() => nav.push({ name: 'world' })} />
+        <Row emoji={currentCountry(g).emoji} title={placeName(g)} subtitle={currentCountry(g).real ? 'The Real World' : undefined} onPress={() => nav.push({ name: 'world' })} />
         <Row emoji="🏳️‍🌈" title={`${sexualityLabel(g.sexuality)} · ${religionLabel(g.religion)}`} subtitle="Identity" onPress={() => nav.push({ name: 'identity' })} />
         {g.challenge ? <Row emoji={challengeById(g.challenge)!.emoji} title={`Challenge: ${challengeById(g.challenge)!.name}`} subtitle={g.challengeDone ? '✓ Completed' : challengeById(g.challenge)!.desc} /> : null}
         <Row emoji="🎓" title={highestEducation(g)} />

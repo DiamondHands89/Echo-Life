@@ -5,7 +5,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import {
-  applyAdorable, bundleById, canAdRevive, checkDeath, continueAs, GEM_PACKS, GEMS_PER_CHALLENGE, GEMS_PER_LIFE, migrate, migrateEntitlements, newGame, PRODUCTS,
+  applyAdorable, bundleById, ensureRosters, canAdRevive, checkDeath, continueAs, GEM_PACKS, GEMS_PER_CHALLENGE, GEMS_PER_LIFE, migrate, migrateEntitlements, newGame, PRODUCTS,
   productById, quickRevive, reviveGemCost, setEntitlement, setFeatureEnabled, type Entitlement, type GameState, type NewLifeOptions,
 } from '../engine';
 import { STUB_AD_SECONDS } from './ads';
@@ -156,6 +156,8 @@ class GameStore {
     fn(g);
     // Fatal actions (an overdose, a botched mission) take effect immediately.
     if (g.alive && g.people[g.playerId].stats.health <= 0) checkDeath(g);
+    // New school stage or job: meet the people there.
+    ensureRosters(g);
     if (!opts.silent && g.playerId === prevPlayer) {
       const fresh: string[] = [];
       fresh.push(...(g.log[entries - 1]?.lines.slice(lastLen) ?? []));

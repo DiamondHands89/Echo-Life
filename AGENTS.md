@@ -32,6 +32,9 @@ Run lint and typecheck before declaring any task done.
 - UI actions call `store.act(fn)`; new log lines from the action are shown in a result popup.
 - Paid features are entitlements in `src/engine/entitlements.ts` (catalog, bundles, gem packs). Gate engine behavior with `hasEntitlement()` (owned *and* switched on). Purchases are stubbed in `src/ui/purchases.ts`, rewarded ads in `src/ui/ads.ts`.
 - Relationship closeness changes go through `bump()` so the Too Adorable floor applies.
+- Money for activities goes through `spend()`: children living at home are paid for by household adults (`household.ts`). Pass `{ own: true }` for things a parent would never fund.
+- Real-world laws live only in `src/engine/realworld.ts` (with `LAWS_AS_OF`); read laws through `laws(g)`, which applies regional overrides.
+- Effort-based actions take an optional `perf` (0..1) mini-game score; map new ones in `src/engine/minigames.ts`.
 - Run `npm test` (includes a 150-life fuzz test) and `npm run typecheck` before declaring a task done.
 
 ## Building with EAS

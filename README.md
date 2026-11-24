@@ -45,6 +45,9 @@ It's in the same genre as other life sims, with two big differences:
 | Substances (14+) | Alcohol, nicotine, cannabis, party drugs, opioids, plus gambling: dependence, addiction, overdoses, legality by country and age, rehab, quitting cold turkey |
 | Fertility | IVF with a partner, donor IVF for solo parents, surrogacy, twins |
 | Ribbons & challenges | A ribbon at every death (21 kinds), a trophy case across lives, and 9 challenges with scenario setups |
+| School & work rosters | See your classmates, teachers and principal, or coworkers, manager and director, before interacting; teachers help with grades, coworkers with projects, and your manager's opinion affects promotions |
+| Mini-games | Every effort-based activity, sport and skill has a mini-game (timing, sprint, sequence memory, reaction, quiz, breathing, moving target, color match). Your score scales the boost from ×0.3 to ×1.5 |
+| Household finances | Childhood comes with a household financial status (struggling → wealthy). Until 18, the adults you live with pay for activities and purchases based on what they can afford and how generous they are |
 | Custom scenarios | Choose country, family wealth, family size, royal birth, sexuality and religion when starting a life |
 | Paid extras | See *Monetization* below: itemized careers, The Lovers, Too Adorable, Time Machine, God Mode, bundles, gems and quick revives |
 
@@ -90,6 +93,7 @@ each category has a discounted bundle. Purchases are **stubbed** in
 | Careers | Business Owner, Organized Crime, Secret Agent, Assassin, Movie Star, Music Superstar | $2.99 each |
 | Careers | Pro Athlete, Pro Fighter | $1.99 each |
 | Relationships | **The Lovers** — more than one partner/spouse at a time (free players can have one) | $3.99 |
+| World | **The Real World** — 19 real countries with states/provinces and cities, and their laws (marriage incl. same-sex and polygyny-only rules, voting, drinking, cannabis, conscription, office ages). Laws live in `src/engine/realworld.ts` (as of November 2026). Has an on/off switch | $4.99 |
 | Relationships | **Too Adorable** — relationships never fall below good standing (50%); nobody breaks up with you, divorces you or becomes your enemy. Has an on/off switch | $2.99 |
 | Abilities | Time Machine — go back up to 5 years when you die | $3.99 |
 | Abilities | God Mode — edit stats, cure illness/addiction, reshape relationships | $4.99 |
@@ -99,7 +103,7 @@ each category has a discounted bundle. Purchases are **stubbed** in
 | Careers Bundle | All 8 careers | $9.99 |
 | Relationships Bundle | The Lovers + Too Adorable | $5.99 |
 | Abilities Bundle | Time Machine + God Mode | $6.99 |
-| Everything Bundle | All 12 features + 100 gems | $19.99 |
+| Everything Bundle | All 13 features + 100 gems | $19.99 |
 
 **Gems** (consumable): 50 for $1.99, 150 for $4.99, 350 for $9.99. Players also earn
 5 gems per finished life and 20 per completed challenge.

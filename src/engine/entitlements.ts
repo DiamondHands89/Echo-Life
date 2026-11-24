@@ -8,9 +8,10 @@ export type Entitlement =
   | 'lovers'
   | 'tooAdorable'
   | 'timeMachine'
-  | 'godMode';
+  | 'godMode'
+  | 'realWorld';
 
-export type Category = 'careers' | 'relationships' | 'abilities';
+export type Category = 'careers' | 'relationships' | 'abilities' | 'world';
 
 export interface Product {
   id: Entitlement;
@@ -45,6 +46,7 @@ export const CATEGORIES: { id: Category; label: string; emoji: string }[] = [
   { id: 'careers', label: 'Careers', emoji: '💼' },
   { id: 'relationships', label: 'Relationships', emoji: '💞' },
   { id: 'abilities', label: 'Abilities', emoji: '✨' },
+  { id: 'world', label: 'World', emoji: '🌍' },
 ];
 
 export const PRODUCTS: Product[] = [
@@ -53,7 +55,7 @@ export const PRODUCTS: Product[] = [
   { id: 'career:mob', name: 'Organized Crime', emoji: '🕴️', price: '$2.99', category: 'careers', desc: 'Join a crew or crime family and rise to Boss.' },
   { id: 'career:spy', name: 'Secret Agent', emoji: '🕵️', price: '$2.99', category: 'careers', desc: 'Missions, informants and a cover that might get blown.' },
   { id: 'career:assassin', name: 'Assassin', emoji: '🗡️', price: '$2.99', category: 'careers', desc: 'Take contracts in the shadows.' },
-  { id: 'career:athlete', name: 'Pro Athlete', emoji: '🏅', price: '$1.99', category: 'careers', desc: 'Go pro in 6 sports: contracts, championships, endorsements.' },
+  { id: 'career:athlete', name: 'Pro Athlete', emoji: '🏅', price: '$1.99', category: 'careers', desc: 'Go pro in football (soccer), American football, basketball, baseball, tennis or hockey.' },
   { id: 'career:fighter', name: 'Pro Fighter', emoji: '🥊', price: '$1.99', category: 'careers', desc: 'Boxing, MMA or kickboxing — chase the title belt.' },
   { id: 'career:movie', name: 'Movie Star', emoji: '🎬', price: '$2.99', category: 'careers', desc: 'Audition, land leads, win awards.' },
   { id: 'career:music', name: 'Music Superstar', emoji: '🎤', price: '$2.99', category: 'careers', desc: 'Write songs, drop albums, sell out stadiums.' },
@@ -63,13 +65,15 @@ export const PRODUCTS: Product[] = [
   // Abilities
   { id: 'timeMachine', name: 'Time Machine', emoji: '⏳', price: '$3.99', category: 'abilities', desc: 'When you die, travel back up to 5 years and try again.' },
   { id: 'godMode', name: 'God Mode', emoji: '🪄', price: '$4.99', category: 'abilities', desc: 'Edit your stats, cure illnesses and addictions, and reshape any relationship.' },
+  // World
+  { id: 'realWorld', name: 'The Real World', emoji: '🗺️', price: '$4.99', category: 'world', desc: 'Live in 19 real countries, their states and cities, under real laws: marriage, voting, drinking, cannabis, conscription and who can run for office. Can be switched off.' },
 ];
 
 export const BUNDLES: Bundle[] = [
   { id: 'bundle:careers', name: 'Careers Bundle', emoji: '💼', price: '$9.99', category: 'careers', items: PRODUCTS.filter((p) => p.category === 'careers').map((p) => p.id), desc: 'All 8 luxury careers.' },
   { id: 'bundle:relationships', name: 'Relationships Bundle', emoji: '💞', price: '$5.99', category: 'relationships', items: ['lovers', 'tooAdorable'], desc: 'The Lovers + Too Adorable.' },
   { id: 'bundle:abilities', name: 'Abilities Bundle', emoji: '✨', price: '$6.99', category: 'abilities', items: ['timeMachine', 'godMode'], desc: 'Time Machine + God Mode.' },
-  { id: 'bundle:everything', name: 'Everything Bundle', emoji: '🌟', price: '$19.99', items: PRODUCTS.map((p) => p.id), gems: 100, desc: 'Every career, relationship feature and ability, plus 100 gems.' },
+  { id: 'bundle:everything', name: 'Everything Bundle', emoji: '🌟', price: '$19.99', items: PRODUCTS.map((p) => p.id), gems: 100, desc: 'Every career, relationship feature, ability and The Real World, plus 100 gems.' },
 ];
 
 export const GEM_PACKS: GemPack[] = [

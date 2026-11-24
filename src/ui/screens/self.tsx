@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import {
-  addictionsList, changeReligion, comeOut, currentCountry, FERTILITY, fertilityPartners, fertilityTreatment, fullName, money, playerAge,
+  addictionsList, changeReligion, comeOut, laws, FERTILITY, fertilityPartners, fertilityTreatment, fullName, money, playerAge,
   quitColdTurkey, rehab, RELIGIONS, religionLabel, setSexuality, sexualityLabel, SEXUALITIES, SUBSTANCES, takeSubstance,
 } from '../../engine';
 import { Bar, Info, Row, Screen, Section, useChoice } from '../components';
@@ -8,13 +8,14 @@ import { store, useGame } from '../store';
 
 export function SubstancesScreen() {
   const g = useGame();
-  const c = currentCountry(g);
+  const L = laws(g);
+  const where = L.region?.name ?? L.country.name;
   const age = playerAge(g);
   if (age < 14) return <Screen title="Nightlife"><Info>Available from age 14.</Info></Screen>;
   const deps = Object.entries(g.addictions).filter(([, v]) => v > 0);
   return (
     <Screen title="Nightlife & Substances">
-      <Section title="Partake" note={`${c.name}: drinking age ${c.drinkingAge}, cannabis ${c.cannabisLegal ? 'legal (18+)' : 'illegal'}. Underage or illegal use risks your family finding out — or arrest.`}>
+      <Section title="Partake" note={`${where}: ${Number.isFinite(L.drinkingAge) ? `drinking age ${L.drinkingAge}` : 'alcohol is prohibited'}, cannabis ${L.cannabis === 'illegal' ? 'illegal' : `${L.cannabis} (${L.cannabisAge}+)`}. Underage or illegal use risks your family finding out — or arrest. Drugs come out of your own pocket, never your parents'.`}>
         {SUBSTANCES.map((s, i) => (
           <Row key={s.id} emoji={s.emoji} title={s.label} subtitle={`${money(s.cost)}${s.legal(g) ? '' : ' · ⚠️ not legal for you here'}${s.overdose ? ' · overdose risk' : ''}`} last={i === SUBSTANCES.length - 1} onPress={() => store.act((gg) => takeSubstance(gg, s.id))} />
         ))}

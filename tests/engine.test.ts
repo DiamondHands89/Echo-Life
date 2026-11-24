@@ -47,7 +47,7 @@ function randomActions(g: GameState) {
       const cs = E.crimesFor(g);
       if (cs.length) E.commitCrime(g, pick(cs).id);
     } else if (r < 0.8 && age >= 10) {
-      E.practice(g, pick(E.HOBBIES).id);
+      E.practice(g, pick(E.HOBBIES).id, random());
     } else if (r < 0.84) {
       if (!g.fame.hasAccount) E.createAccount(g);
       else E.post(g);
@@ -77,7 +77,18 @@ function v2Action(g: GameState) {
   if (!g.alive || g.crime.prison) return;
   const age = E.playerAge(g);
   const r = random();
-  if (r < 0.05 && age >= 18) E.emigrate(g, pick(E.COUNTRIES).id);
+  if (r < 0.04 && age >= 18) E.emigrate(g, pick(E.availableCountries()).id);
+  else if (r < 0.05 && age >= 18) {
+    const regs = E.currentCountry(g).regions;
+    if (regs?.length) E.moveRegion(g, pick(regs).id);
+  } else if (r < 0.06) {
+    const members = [...(g.school?.members ?? []), ...(g.work?.members ?? [])];
+    if (members.length) {
+      const m = pick(members);
+      const ints = E.interactionsFor(g, m.id);
+      if (ints.length) pick(ints).run(g, m.id);
+    }
+  }
   else if (r < 0.12 && age >= 16) {
     if (!g.politics.party && random() < 0.3) E.joinParty(g);
     else if (g.politics.campaign) pick(E.CAMPAIGN_ACTIONS.filter((a) => a.id !== 'drop')).run(g);
@@ -384,6 +395,136 @@ describe('paywall', () => {
   });
 });
 
+describe('the real world', () => {
+  afterEach(() => E.setEntitlement('realWorld', false));
+  const grow = (g: GameState, years: number) => {
+    for (let i = 0; i < years; i++) { E.ageUp(g); g.pending = []; }
+    g.alive = true;
+    E.player(g).stats.health = 100;
+  };
+
+  it('places new lives in real countries, states and cities only when unlocked', () => {
+    E.seed(31);
+    expect(E.countryById(E.newGame({ startYear: 2000 }).country).real).toBeFalsy();
+    E.setEntitlement('realWorld', true);
+    const g = E.newGame({ startYear: 2000, country: 'us', region: 'TX' });
+    expect(g.country).toBe('us');
+    expect(g.region).toBe('TX');
+    expect(['Houston', 'Austin', 'Dallas']).toContain(g.city);
+    expect(E.placeName(g)).toMatch(/Texas, United States$/);
+  });
+
+  it('applies regional laws', () => {
+    E.setEntitlement('realWorld', true);
+    E.seed(32);
+    const g = E.newGame({ startYear: 2000, country: 'us', region: 'TX' });
+    expect(E.laws(g).cannabis).toBe('illegal');
+    expect(E.laws(g).drinkingAge).toBe(21);
+    E.placeIn(g, 'us', 'CA');
+    expect(E.laws(g).cannabis).toBe('legal');
+    E.placeIn(g, 'ca', 'QC');
+    expect(E.laws(g).drinkingAge).toBe(18);
+    expect(E.laws(g).cannabisAge).toBe(21);
+    E.placeIn(g, 'uk', 'SCO');
+    expect(E.laws(g).votingAge).toBe(16);
+    E.placeIn(g, 'in', 'GJ');
+    expect(Number.isFinite(E.laws(g).drinkingAge)).toBe(false);
+  });
+
+  it('follows real marriage law: same-sex and polygyny-only', () => {
+    E.setEntitlement('realWorld', true);
+    E.setEntitlement('lovers', true);
+    E.seed(33);
+    const g = E.newGame({ startYear: 1980, country: 'za', gender: 'male' });
+    grow(g, 30);
+    const wife = (gender: 'female' | 'male') => {
+      const p = E.createPerson(g, { birthYear: g.year - 28, origin: 'met', gender });
+      Object.assign(E.relation(g, p.id), { romance: 'spouse', knows: true, accepts: true, legal: true });
+      return p;
+    };
+    const first = wife('female');
+    E.marry(E.player(g), first);
+    const second = E.createPerson(g, { birthYear: g.year - 28, origin: 'met', gender: 'female' });
+    expect(E.marriageLegality(g, second.id).legal).toBe(true); // polygyny recognized in South Africa
+    const husband = E.createPerson(g, { birthYear: g.year - 28, origin: 'met', gender: 'male' });
+    expect(E.marriageLegality(g, husband.id).legal).toBe(false);
+    E.placeIn(g, 'jp', 'TK');
+    for (const s of E.spouses(g)) g.relations[s.id].romance = 'exspouse';
+    expect(E.marriageLegality(g, husband.id).legal).toBe(false); // no same-sex marriage in Japan
+    E.setEntitlement('lovers', false);
+  });
+
+  it('respects country office ages and missing offices', () => {
+    E.setEntitlement('realWorld', true);
+    E.seed(34);
+    const g = E.newGame({ startYear: 2000, country: 'kr' });
+    grow(g, 36);
+    g.politics.highestOffice = 'national';
+    expect(E.officeEligibility(g, E.officeById('leader'))).toMatch(/40/);
+    expect(E.officeEligibility(g, E.officeById('senator'))).toMatch(/no elected office/);
+    expect(E.officeTitle(g, 'national')).toBe('Member of the National Assembly');
+  });
+});
+
+describe('school, work, household and mini-games', () => {
+  it('builds rosters of classmates and teachers, coworkers and bosses', () => {
+    E.seed(41);
+    const g = E.newGame({ startYear: 2000 });
+    for (let i = 0; i < 7; i++) { E.ageUp(g); g.pending = []; }
+    g.alive = true;
+    expect(g.school?.members.some((m) => m.role === 'classmate')).toBe(true);
+    expect(g.school?.members.some((m) => m.role === 'teacher')).toBe(true);
+    const teacher = g.school!.members.find((m) => m.role === 'teacher')!;
+    expect(E.labelFor(g, teacher.id)).toMatch(/Teacher/);
+    expect(E.interactionsFor(g, teacher.id).some((x) => x.id === 'extrahelp')).toBe(true);
+    expect(E.interactionsFor(g, teacher.id).some((x) => x.id === 'askout')).toBe(false);
+    g.job = { jobId: 'retail', level: 0, performance: 50, yearsInRole: 0, salary: 27000, yearsTotal: 0 };
+    E.ensureRosters(g);
+    expect(g.work?.members.some((m) => m.role === 'manager')).toBe(true);
+    expect(g.work!.members.filter((m) => m.role === 'coworker').length).toBeGreaterThan(2);
+  });
+
+  it('kids at home spend the household\'s money, not their own', () => {
+    E.seed(42);
+    const g = E.newGame({ startYear: 2000, wealth: 'rich' });
+    for (let i = 0; i < 10; i++) { E.ageUp(g); g.pending = []; }
+    g.alive = true;
+    expect(E.supportedByHousehold(g)).toBe(true);
+    g.money = 0;
+    const before = E.householdWealth(g);
+    let paid = false;
+    for (let i = 0; i < 10 && !paid; i++) paid = E.spend(g, 100, 'a test');
+    expect(paid).toBe(true);
+    expect(g.money).toBe(0);
+    expect(E.householdWealth(g)).toBe(before - 100);
+    // Drugs are never paid for by the household.
+    expect(E.spend(g, 100, 'drugs', { own: true })).toBe(false);
+  });
+
+  it('mini-game scores scale skill gains', () => {
+    const gain = (perf: number) => {
+      E.seed(43);
+      const g = E.newGame({ startYear: 2000 });
+      for (let i = 0; i < 10; i++) { E.ageUp(g); g.pending = []; }
+      g.alive = true;
+      g.hobbies.guitar = 10;
+      E.practice(g, 'guitar', perf);
+      return g.hobbies.guitar - 10;
+    };
+    expect(gain(1)).toBeGreaterThan(gain(0));
+    expect(E.perfMult(0)).toBeCloseTo(0.3);
+    expect(E.perfMult(1)).toBeCloseTo(1.5);
+    for (const h of E.HOBBIES) expect(E.gameFor(`hobby:${h.id}`), h.id).toBeTruthy();
+    for (const a of ['gym', 'run', 'meditate', 'library']) expect(E.ACTIVITIES.find((x) => x.id === a)?.game).toBeTruthy();
+    expect(E.makeQuiz('code', 5).every((q) => q.options[q.answer] !== undefined)).toBe(true);
+  });
+
+  it('lists football among the sports', () => {
+    expect(E.HOBBIES.find((h) => h.id === 'soccer')?.label).toMatch(/Football/);
+    expect(E.pathById('athlete')!.variants.map((v) => v.label).join(' ')).toMatch(/Football \(Soccer\)/);
+  });
+});
+
 describe('full-life simulation', () => {
   it('plays 150 random lives (with generational continuation) without crashing', () => {
     E.setPremium(true);
@@ -421,6 +562,7 @@ describe('full-life simulation', () => {
       }
       maxGen = Math.max(maxGen, g.generation);
       E.setEntitlement('tooAdorable', s % 3 === 0);
+      E.setEntitlement('realWorld', s % 2 === 0);
       // State must survive a JSON round trip (save/load).
       expect(JSON.parse(JSON.stringify(g)).playerId).toBe(g.playerId);
     }

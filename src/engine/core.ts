@@ -107,7 +107,27 @@ export function money(n: number): string {
   return `${sign}$${a.toLocaleString('en-US')}`;
 }
 
-export function spend(g: GameState, amount: number, what: string): boolean {
+/**
+ * Pays for things on behalf of a child living at home (see household.ts).
+ * Returns true/false when it handled the payment, or null to fall back to
+ * the player's own money.
+ */
+type MinorPayer = (g: GameState, amount: number, what: string) => boolean | null;
+let minorPayer: MinorPayer | null = null;
+export function registerMinorPayer(fn: MinorPayer): void {
+  minorPayer = fn;
+}
+
+/**
+ * Pay for something. Children living at home don't spend their own cash:
+ * a parent or guardian pays, depending on generosity and ability to pay.
+ * Pass `own` for purchases a parent would never fund (e.g. drugs).
+ */
+export function spend(g: GameState, amount: number, what: string, opts: { own?: boolean } = {}): boolean {
+  if (!opts.own && minorPayer) {
+    const handled = minorPayer(g, amount, what);
+    if (handled !== null) return handled;
+  }
   if (g.money < amount) {
     say(g, `You couldn't afford ${what} (${money(amount)}).`);
     return false;

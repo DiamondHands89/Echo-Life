@@ -6,6 +6,8 @@ import { adjust, clamp, diminish, isAlive, money, playerAge, player, say, spend 
 import { arrest } from './crime';
 import { familyOf } from './family';
 import { CITIES } from './names';
+import { perfMult } from './minigames';
+import { hobbyById } from './lifestyle';
 import { ask, defineHandler } from './prompts';
 import { chance, int, normal, pick } from './rng';
 import type { GameState, LuxuryState } from './types';
@@ -27,7 +29,9 @@ export function ownsCareer(pathId: string): boolean {
 export interface LuxuryAction {
   id: string;
   label: string;
-  run: (g: GameState, ls: LuxuryState) => void;
+  /** Mini-game key; its score is passed as `perf`. */
+  game?: string;
+  run: (g: GameState, ls: LuxuryState, perf?: number) => void;
 }
 
 export interface LuxuryPath {
@@ -546,9 +550,9 @@ defineHandler('lux.contract', (g, c) => {
 // ---------------------------------------------------------------- athlete
 
 const SPORTS = [
-  { id: 'soccer', label: 'Pro Soccer' },
+  { id: 'soccer', label: 'Pro Football (Soccer)' },
   { id: 'basketball', label: 'Pro Basketball' },
-  { id: 'football', label: 'Pro Football' },
+  { id: 'football', label: 'Pro American Football' },
   { id: 'baseball', label: 'Pro Baseball' },
   { id: 'tennis', label: 'Pro Tennis' },
   { id: 'hockey', label: 'Pro Hockey' },
@@ -565,7 +569,7 @@ const athlete: LuxuryPath = {
     const age = playerAge(g);
     if (age < 17 || age > 30) return 'Must be 17–30 to go pro';
     if (player(g).stats.health < 60) return 'Needs 60+ health';
-    if (v && (g.hobbies[v] ?? 0) < 40) return `Needs ${v} skill 40+ (practice it in Hobbies)`;
+    if (v && (g.hobbies[v] ?? 0) < 40) return `Needs ${hobbyById(v)?.label ?? v} skill 40+ (practice it in Hobbies)`;
     return null;
   },
   start: (g, ls) => {
@@ -577,9 +581,9 @@ const athlete: LuxuryPath = {
   },
   actions: (g, ls) => [
     {
-      id: 'train', label: 'Train',
-      run: () => {
-        const k = diminish(g, 'ath:train', 3);
+      id: 'train', label: 'Train', game: `hobby:${ls.variant}`,
+      run: (_g, _ls, perf) => {
+        const k = diminish(g, 'ath:train', 3) * perfMult(perf);
         g.hobbies[ls.variant] = clamp((g.hobbies[ls.variant] ?? 0) + Math.round(5 * k));
         adjust(g, { health: Math.round(2 * k) });
         say(g, `🏋️ You trained hard. Skill: ${g.hobbies[ls.variant]}.`);
@@ -663,9 +667,9 @@ const fighter: LuxuryPath = {
   },
   actions: (g, ls) => [
     {
-      id: 'train', label: 'Train at the gym',
-      run: () => {
-        const k = diminish(g, 'fight:train', 3);
+      id: 'train', label: 'Train at the gym', game: 'career:fighter',
+      run: (_g, _ls, perf) => {
+        const k = diminish(g, 'fight:train', 3) * perfMult(perf);
         ls.data.skill = clamp(ls.data.skill + Math.round(6 * k));
         adjust(g, { health: Math.round(3 * k) });
         say(g, `🥊 You trained hard. Fight skill: ${ls.data.skill}.`);

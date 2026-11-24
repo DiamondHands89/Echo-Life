@@ -5,10 +5,12 @@ import {
 import { Bar, Info, Row, Screen, Section, useChoice } from '../components';
 import { useNav } from '../nav';
 import { store, useGame } from '../store';
+import { usePlayAction } from '../minigames';
 import { View } from 'react-native';
 
 export function ActivitiesScreen() {
   const g = useGame();
+  const playAction = usePlayAction();
   const nav = useNav();
   const age = playerAge(g);
   if (inPrison(g)) {
@@ -32,7 +34,7 @@ export function ActivitiesScreen() {
     <Screen title="Activities">
       <Section title="Mind & body">
         {acts.map((a, i) => (
-          <Row key={a.id} emoji={a.emoji} title={a.label} subtitle={a.cost ? money(a.cost) : undefined} last={i === acts.length - 1} onPress={() => store.act(a.run)} />
+          <Row key={a.id} emoji={a.emoji} title={a.label} subtitle={[a.cost ? money(a.cost) : '', a.game ? '🎮 Mini-game' : ''].filter(Boolean).join(' · ') || undefined} last={i === acts.length - 1} onPress={() => playAction(a.game, (gg, perf) => a.run(gg, perf))} />
         ))}
       </Section>
       {g.illnesses.length ? (
@@ -131,6 +133,7 @@ export function PetsScreen() {
 
 export function HobbiesScreen() {
   const g = useGame();
+  const playAction = usePlayAction();
   const choice = useChoice();
   const age = playerAge(g);
   const list = HOBBIES.filter((h) => age >= h.minAge);
@@ -149,10 +152,10 @@ export function HobbiesScreen() {
               onPress={() =>
                 skill !== undefined && skill >= 25
                   ? choice({ title: h.label, options: [
-                      { label: 'Practice', onPick: () => store.act((gg) => practice(gg, h.id)) },
+                      { label: 'Practice (🎮 mini-game)', onPick: () => playAction(`hobby:${h.id}`, (gg, perf) => practice(gg, h.id, perf)) },
                       { label: 'Enter a competition', onPick: () => store.act((gg) => compete(gg, h.id)) },
                     ] })
-                  : store.act((gg) => practice(gg, h.id))
+                  : playAction(`hobby:${h.id}`, (gg, perf) => practice(gg, h.id, perf))
               }
             />
           );

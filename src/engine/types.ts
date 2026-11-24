@@ -199,6 +199,14 @@ export interface WillState {
   writtenYear: number;
 }
 
+export type RosterRole = 'classmate' | 'teacher' | 'principal' | 'professor' | 'instructor' | 'coworker' | 'manager' | 'executive';
+
+export interface Roster {
+  /** What the roster belongs to (program or job id); regenerated when it changes. */
+  key: string;
+  members: { id: string; role: RosterRole; subject?: string }[];
+}
+
 export interface Holding {
   shares: number;
   cost: number;
@@ -260,6 +268,9 @@ export interface GameState {
 
   // ---- World & identity
   country: string;
+  /** State/province/region within the country (real countries). */
+  region?: string;
+  city?: string;
   /** The country your family lives in. */
   homeCountry: string;
   countriesLived: string[];
@@ -283,6 +294,9 @@ export interface GameState {
   challengeDone?: boolean;
   /** Ribbon awarded at death. */
   ribbon?: string;
+  /** People at your school and workplace. */
+  school?: Roster;
+  work?: Roster;
   /** Quick revives used this life (gems / rewarded ads). */
   revives: number;
   adRevives: number;

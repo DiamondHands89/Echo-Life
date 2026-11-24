@@ -166,7 +166,8 @@ export function PersonScreen({ id }: { id: string }) {
           <Bar label="Relationship" value={r?.closeness ?? 0} />
           <Bar label="Health" value={p.stats.health} />
           <Bar label="Looks" value={p.stats.looks} />
-          <Bar label="Open to non-exclusive relationships" value={p.openness} color={t.accent} />
+          {/* Blood relatives' views on non-exclusivity stay private (God Mode can see and change them). */}
+          {!isBloodRelative(g, id) ? <Bar label="Open to non-exclusive relationships" value={p.openness} color={t.accent} /> : null}
         </View>
       </Section>
       <Section title="Interact">
@@ -179,7 +180,10 @@ export function PersonScreen({ id }: { id: string }) {
         <Section title="✨ God Mode">
           {(['closeness', 'openness', 'looks', 'health'] as const).map((f) => (
             <View key={f} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 8, gap: 8 }}>
-              <Text style={{ flex: 1, color: t.text, fontWeight: '600' }}>{f === 'closeness' ? 'Relationship' : f.charAt(0).toUpperCase() + f.slice(1)}</Text>
+              <Text style={{ flex: 1, color: t.text, fontWeight: '600' }}>
+                {f === 'closeness' ? 'Relationship' : f === 'openness' ? 'Openness to non-exclusivity' : f.charAt(0).toUpperCase() + f.slice(1)}
+                {' '}<Text style={{ color: t.sub }}>{Math.round(f === 'closeness' ? r?.closeness ?? 0 : f === 'openness' ? p.openness : p.stats[f])}</Text>
+              </Text>
               <Button title="−10" kind="secondary" style={{ paddingVertical: 6 }} onPress={() => store.act((gg) => godAdjustPerson(gg, id, f, -10), { silent: true })} />
               <Button title="+10" kind="secondary" style={{ paddingVertical: 6 }} onPress={() => store.act((gg) => godAdjustPerson(gg, id, f, 10), { silent: true })} />
             </View>
@@ -241,4 +245,10 @@ export function FamilyTreeScreen() {
       ) : null}
     </Screen>
   );
+}
+
+/** Related by blood (not by marriage or step-relations). */
+function isBloodRelative(g: GameState, id: string): boolean {
+  const f = familyOf(g, g.playerId).find((x) => x.id === id);
+  return !!f && f.group !== 'inlaws' && !/Step|by marriage|in-law/i.test(f.label);
 }

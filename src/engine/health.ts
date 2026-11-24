@@ -1,6 +1,7 @@
 import { adjust, clamp, diminish, fullName, money, playerAge, player, relation, say, spend } from './core';
 import { createPerson } from './family';
 import { religionById } from './faiths';
+import { perfMult } from './minigames';
 import { ask, defineHandler } from './prompts';
 import { chance, int, pick, random, uid } from './rng';
 import type { GameState, Illness } from './types';
@@ -61,16 +62,15 @@ export function visitDoctor(g: GameState): void {
   }
   const ill = g.illnesses[0];
   const cost = ill.severity * (ill.name === 'cancer' ? 9000 : 400);
-  const free = playerAge(g) < 18;
-  if (!free && !spend(g, cost, `treatment for ${ill.name}`)) return;
+  if (!spend(g, cost, `treatment for ${ill.name}`)) return;
   g.yearFlags[`treated:${ill.id}`] = 1;
   const success = chance(ill.chronic ? 0.25 : ill.name === 'cancer' ? 0.5 : 0.8);
   if (success) {
     g.illnesses = g.illnesses.filter((x) => x.id !== ill.id);
-    say(g, `💊 The doctor ${ill.chronic ? 'got' : 'cured'} your ${ill.name}${ill.chronic ? ' under control for good' : ''}${free ? '' : ` (${money(cost)})`}.`);
+    say(g, `💊 The doctor ${ill.chronic ? 'got' : 'cured'} your ${ill.name}${ill.chronic ? ' under control for good' : ''}.`);
     adjust(g, { health: 5, happiness: 4 });
   } else {
-    say(g, `💊 Treatment for ${ill.name} helped a little this year${free ? '' : ` (${money(cost)})`}, but it isn't gone.`);
+    say(g, `💊 Treatment for ${ill.name} helped a little this year, but it isn't gone.`);
     adjust(g, { health: 2 });
   }
 }
@@ -81,11 +81,13 @@ interface Activity {
   emoji: string;
   minAge: number;
   cost?: number;
-  run: (g: GameState) => void;
+  /** Mini-game key (see minigames.ts); its score scales the boost. */
+  game?: string;
+  run: (g: GameState, perf?: number) => void;
 }
 
-const simple = (key: string, text: string, eff: Parameters<typeof adjust>[1], max = 3) => (g: GameState) => {
-  const k = diminish(g, key, max);
+const simple = (key: string, text: string, eff: Parameters<typeof adjust>[1], max = 3) => (g: GameState, perf?: number) => {
+  const k = diminish(g, key, max) * (perf === undefined ? 1 : perfMult(perf));
   if (!k) {
     say(g, `You've done enough of that this year.`);
     return;
@@ -114,18 +116,18 @@ function meetSomeone(g: GameState, context: string, romantic: boolean): void {
 }
 
 export const ACTIVITIES: Activity[] = [
-  { id: 'gym', label: 'Go to the gym', emoji: '🏋️', minAge: 12, run: simple('gym', '🏋️ You had a great workout.', { health: 5, looks: 2, happiness: 1 }) },
-  { id: 'run', label: 'Go for a run', emoji: '🏃', minAge: 8, run: simple('run', '🏃 You went for a long run.', { health: 4, happiness: 2 }) },
-  { id: 'meditate', label: 'Meditate', emoji: '🧘', minAge: 8, run: simple('meditate', '🧘 You meditated and felt centered.', { happiness: 5, health: 1 }) },
-  { id: 'library', label: 'Visit the library', emoji: '📖', minAge: 6, run: simple('library', '📖 You read a stack of books.', { smarts: 4, happiness: 1 }) },
+  { id: 'gym', label: 'Go to the gym', emoji: '🏋️', minAge: 12, game: 'activity:gym', run: simple('gym', '🏋️ You had a great workout.', { health: 5, looks: 2, happiness: 1 }) },
+  { id: 'run', label: 'Go for a run', emoji: '🏃', minAge: 8, game: 'activity:run', run: simple('run', '🏃 You went for a long run.', { health: 4, happiness: 2 }) },
+  { id: 'meditate', label: 'Meditate', emoji: '🧘', minAge: 8, game: 'activity:meditate', run: simple('meditate', '🧘 You meditated and felt centered.', { happiness: 5, health: 1 }) },
+  { id: 'library', label: 'Visit the library', emoji: '📖', minAge: 6, game: 'activity:library', run: simple('library', '📖 You read a stack of books.', { smarts: 4, happiness: 1 }) },
   {
     id: 'doctor', label: 'See a doctor', emoji: '🩺', minAge: 0, run: visitDoctor,
   },
   {
-    id: 'therapy', label: 'See a therapist', emoji: '🛋️', minAge: 12, cost: 200,
-    run: (g) => {
-      if (playerAge(g) >= 18 && !spend(g, 200, 'therapy')) return;
-      simple('therapy', '🛋️ Therapy helped you work through some things.', { happiness: 9 }, 2)(g);
+    id: 'therapy', label: 'See a therapist', emoji: '🛋️', minAge: 12, cost: 200, game: 'activity:therapy',
+    run: (g, perf) => {
+      if (!spend(g, 200, 'therapy')) return;
+      simple('therapy', '🛋️ Therapy helped you work through some things.', { happiness: 9 }, 2)(g, perf);
       const dep = g.illnesses.find((i) => ['depression', 'anxiety'].includes(i.name));
       if (dep && chance(0.3)) {
         g.illnesses = g.illnesses.filter((i) => i !== dep);
@@ -146,9 +148,9 @@ export const ACTIVITIES: Activity[] = [
     },
   },
   {
-    id: 'nightclub', label: 'Go clubbing', emoji: '🪩', minAge: 18,
-    run: (g) => {
-      simple('club', '🪩 You danced the night away.', { happiness: 6, health: -1 }, 3)(g);
+    id: 'nightclub', label: 'Go clubbing', emoji: '🪩', minAge: 18, game: 'activity:nightclub',
+    run: (g, perf) => {
+      simple('club', '🪩 You danced the night away.', { happiness: 6, health: -1 }, 3)(g, perf);
       if (chance(0.35)) meetSomeone(g, 'nightclub', chance(0.6));
       else if (chance(0.06)) {
         say(g, `🍸 Someone spiked your drink. You woke up feeling awful.`);
@@ -157,17 +159,17 @@ export const ACTIVITIES: Activity[] = [
     },
   },
   {
-    id: 'volunteer', label: 'Volunteer', emoji: '🤲', minAge: 10,
-    run: (g) => {
-      simple('volunteer', '🤲 You volunteered in your community.', { happiness: 5 }, 2)(g);
+    id: 'volunteer', label: 'Volunteer', emoji: '🤲', minAge: 10, game: 'activity:volunteer',
+    run: (g, perf) => {
+      simple('volunteer', '🤲 You volunteered in your community.', { happiness: 5 }, 2)(g, perf);
       g.karma = clamp(g.karma + 4);
     },
   },
   {
-    id: 'worship', label: 'Attend a place of worship', emoji: '🕊️', minAge: 0,
-    run: (g) => {
+    id: 'worship', label: 'Attend a place of worship', emoji: '🕊️', minAge: 0, game: 'activity:worship',
+    run: (g, perf) => {
       const faith = religionById(g.religion);
-      simple('worship', faith ? `${faith.emoji} You attended ${faith.place} and felt at peace.` : '🕊️ You visited a quiet sanctuary and felt at peace.', { happiness: 4 }, 2)(g);
+      simple('worship', faith ? `${faith.emoji} You attended ${faith.place} and felt at peace.` : '🕊️ You visited a quiet sanctuary and felt at peace.', { happiness: 4 }, 2)(g, perf);
       g.karma = clamp(g.karma + 2);
     },
   },

@@ -2,6 +2,7 @@ import { adjust, clamp, diminish, fullName, money, playerAge, player, relation, 
 import { meetsRequires, programById } from './education';
 import { createPerson } from './family';
 import { currentCountry } from './world';
+import { bossFavor } from './rosters';
 import { ask, defineHandler } from './prompts';
 import { chance, int, pick, random, shuffle } from './rng';
 import type { GameState } from './types';
@@ -206,7 +207,7 @@ export function askPromotion(g: GameState): void {
     job.performance = clamp(job.performance - 5);
     return;
   }
-  const p = (job.performance - 40) / 60 + Math.min(job.yearsInRole, 4) * 0.08;
+  const p = (job.performance - 40) / 60 + Math.min(job.yearsInRole, 4) * 0.08 + bossFavor(g);
   if (job.yearsInRole >= 1 && chance(clamp(p, 0, 0.9))) promote(g);
   else {
     say(g, `🙅 Your request for a promotion was denied.`);

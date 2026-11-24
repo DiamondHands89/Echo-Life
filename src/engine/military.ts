@@ -8,7 +8,7 @@ import { familyOf } from './family';
 import { ask, defineHandler } from './prompts';
 import { chance, int, pick } from './rng';
 import type { GameState, MilitaryState } from './types';
-import { currentCountry } from './world';
+import { laws } from './world';
 
 export const BRANCHES = [
   { id: 'army', label: 'Army', emoji: '🪖' },
@@ -157,7 +157,7 @@ export function officerSchool(g: GameState): void {
 export function discharge(g: GameState): void {
   const m = g.military;
   if (!m) return;
-  const minYears = m.conscript ? (currentCountry(g).conscription || 1) : 4;
+  const minYears = m.conscript ? (laws(g).conscription || 1) : 4;
   if (m.years < minYears) {
     ask(g, 'mil.earlyOut', 'Leave early?', `Your service commitment is ${minYears} years and you've served ${m.years}. Leaving now means deserting.`, ['Desert', 'Stay in']);
     return;
@@ -206,7 +206,7 @@ export function militaryYear(g: GameState): number {
   }
   m.years++;
   const pay = salaryFor(m);
-  if (m.conscript && m.years >= Math.max(1, currentCountry(g).conscription)) {
+  if (m.conscript && m.years >= Math.max(1, laws(g).conscription)) {
     say(g, `🎖️ You completed your national service.`);
     ask(g, 'mil.stayOn', 'National service complete', `Stay on as a career ${branchLabel(m.branch)} member?`, ['Re-enlist', 'Return to civilian life']);
     return pay;

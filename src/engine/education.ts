@@ -1,5 +1,6 @@
 import { adjust, bump, clamp, diminish, isAlive, money, playerAge, player, say, spend } from './core';
 import { familyOf } from './family';
+import { perfMult } from './minigames';
 import { chance, int } from './rng';
 import type { GameState } from './types';
 
@@ -148,10 +149,11 @@ function yearsFor(g: GameState, p: Program): number {
   return p.years;
 }
 
-export function studyHarder(g: GameState): void {
+/** Study; `perf` is the mini-game score (0..1) that scales the gain. */
+export function studyHarder(g: GameState, perf?: number): void {
   const e = g.education.enrolled ?? g.education.online;
   if (!e) return;
-  const k = diminish(g, 'study', 3);
+  const k = diminish(g, 'study', 3) * (perf === undefined ? 1 : perfMult(perf));
   if (!k) {
     say(g, `You're burnt out from studying this year.`);
     adjust(g, { happiness: -3 });

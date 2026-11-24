@@ -18,9 +18,11 @@ import { chance, int, pick } from './rng';
 import { makeRoyal, royalTitle, royaltyYear, successionLine } from './royalty';
 import { substancesYear } from './substances';
 import type { GameState, Gender, Person, Sexuality } from './types';
-import { conscriptionCheck, COUNTRIES, countryById } from './world';
+import { availableCountries, conscriptionCheck, COUNTRIES, countryById, placeIn, placeName } from './world';
 import { AD_REVIVES_PER_LIFE, QUICK_REVIVE_BASE_GEMS } from './entitlements';
 import { religionLabel } from './faiths';
+import { describeHouseholdFinances, householdFinanceYear } from './household';
+import { ensureRosters } from './rosters';
 
 export interface NewLifeOptions {
   first?: string;
@@ -28,6 +30,8 @@ export interface NewLifeOptions {
   gender?: Gender;
   startYear?: number;
   country?: string;
+  /** State/province for real countries. */
+  region?: string;
   wealth?: 'poor' | 'average' | 'rich';
   familySize?: 'small' | 'average' | 'huge';
   royal?: boolean;
@@ -93,6 +97,7 @@ export function migrate(g: GameState): GameState {
   }
   if (!g.countriesLived.length) g.countriesLived = [g.country];
   ensureMarket(g);
+  ensureRosters(g);
   return g;
 }
 
@@ -100,10 +105,12 @@ export function newGame(opts: NewLifeOptions = {}): GameState {
   const g = emptyState(opts.startYear ?? new Date().getFullYear());
   const challenge = challengeById(opts.challenge);
   const setup = challenge?.setup ?? {};
-  let countryId = opts.country ?? pick(COUNTRIES).id;
+  const pool = availableCountries();
+  let countryId = opts.country ?? pick(pool).id;
   const royal = opts.royal || setup.royal;
-  if (royal && countryById(countryId).government !== 'monarchy') countryId = pick(COUNTRIES.filter((c) => c.government === 'monarchy')).id;
-  g.country = g.homeCountry = countryId;
+  if (royal && countryById(countryId).government !== 'monarchy') countryId = pick(pool.filter((c) => c.government === 'monarchy')).id;
+  placeIn(g, countryId, opts.region);
+  g.homeCountry = countryId;
   g.countriesLived = [countryId];
   const me = generateFamilyAndPlayer(g, {
     first: opts.first,
@@ -119,7 +126,7 @@ export function newGame(opts: NewLifeOptions = {}): GameState {
   g.challenge = challenge?.id;
   ensureMarket(g);
   const country = countryById(countryId);
-  introduce(g, `You were born ${me.gender === 'male' ? 'a boy' : me.gender === 'female' ? 'a girl' : ''} in ${pick(country.cities)}, ${country.emoji} ${country.name}. Your name is ${fullName(me)}.`.replace('born  in', 'born in'));
+  introduce(g, `You were born ${me.gender === 'male' ? 'a boy' : me.gender === 'female' ? 'a girl' : ''} in ${placeName(g)} ${country.emoji}. Your name is ${fullName(me)}.`.replace('born  in', 'born in'));
   if (royal) {
     // The monarch is an elder: far up the tree for the Royal Flush challenge.
     const elders = familyOf(g, me.id).filter((f) => isAlive(g.people[f.id]) && (challenge?.id === 'royal_flush' ? /^Great-grand/.test(f.label) || /^Grand(father|mother|parent)$/.test(f.label) : /^Grand(father|mother|parent)$/.test(f.label)));
@@ -129,7 +136,9 @@ export function newGame(opts: NewLifeOptions = {}): GameState {
       say(g, `👑 You were born into the royal ${g.royal!.house}. You are ${royalTitle(g)} ${me.first}, #${successionLine(g).indexOf(me.id) + 1} in line to the throne.`);
     }
   }
+  say(g, describeHouseholdFinances(g));
   if (g.religion) say(g, `🕊️ Your family raised you in ${religionLabel(g.religion)}.`);
+  householdFinanceYear(g);
   if (challenge) say(g, `🏆 Challenge: ${challenge.name} — ${challenge.desc}`);
   return g;
 }
@@ -211,6 +220,8 @@ export function ageUp(g: GameState): void {
   petsYear(g);
   hobbiesYear(g);
   ensureGuardian(g);
+  householdFinanceYear(g);
+  ensureRosters(g);
   conscriptionCheck(g);
   comingOutCheck(g);
   randomEvents(g);
@@ -284,6 +295,10 @@ export function continueAs(g: GameState, heirId: string): void {
   ng.fame.fame = Math.round(g.fame.fame * 0.3);
   ng.karma = 50;
   ng.country = heir.country ?? g.homeCountry;
+  if (ng.country === g.country) {
+    ng.region = g.region;
+    ng.city = g.city;
+  } else placeIn(ng, ng.country);
   ng.homeCountry = g.homeCountry;
   ng.countriesLived = [ng.country];
   ng.sexuality = randomSexuality();

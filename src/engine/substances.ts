@@ -5,7 +5,7 @@ import { arrest } from './crime';
 import { familyOf } from './family';
 import { chance, int, pick } from './rng';
 import type { GameState } from './types';
-import { currentCountry } from './world';
+import { laws } from './world';
 
 export interface Substance {
   id: string;
@@ -21,9 +21,9 @@ export interface Substance {
 }
 
 export const SUBSTANCES: Substance[] = [
-  { id: 'alcohol', label: 'Drink alcohol', emoji: '🍺', hook: 6, happiness: 5, health: -2, cost: 40, legal: (g) => playerAge(g) >= currentCountry(g).drinkingAge },
+  { id: 'alcohol', label: 'Drink alcohol', emoji: '🍺', hook: 6, happiness: 5, health: -2, cost: 40, legal: (g) => playerAge(g) >= laws(g).drinkingAge },
   { id: 'nicotine', label: 'Smoke or vape', emoji: '🚬', hook: 12, happiness: 2, health: -3, cost: 30, legal: (g) => playerAge(g) >= 18 },
-  { id: 'cannabis', label: 'Smoke cannabis', emoji: '🌿', hook: 5, happiness: 6, health: -1, cost: 50, legal: (g) => currentCountry(g).cannabisLegal && playerAge(g) >= 18 },
+  { id: 'cannabis', label: 'Smoke cannabis', emoji: '🌿', hook: 5, happiness: 6, health: -1, cost: 50, legal: (g) => laws(g).cannabis !== 'illegal' && playerAge(g) >= laws(g).cannabisAge },
   { id: 'party', label: 'Take party drugs', emoji: '💊', hook: 12, happiness: 10, health: -6, cost: 120, legal: () => false, overdose: 0.02 },
   { id: 'opioids', label: 'Use opioids', emoji: '💉', hook: 22, happiness: 9, health: -9, cost: 200, legal: () => false, overdose: 0.05 },
 ];
@@ -36,7 +36,8 @@ export const addictionsList = (g: GameState) => Object.entries(g.addictions).fil
 export function takeSubstance(g: GameState, id: string): void {
   const s = substanceById(id);
   if (!s || playerAge(g) < 14) return;
-  if (!spend(g, s.cost, s.label.toLowerCase())) return;
+  // Kids pay for this themselves — no parent is funding it.
+  if (!spend(g, s.cost, s.label.toLowerCase(), { own: true })) return;
   const k = diminish(g, `sub:${id}`, 4) || 0.3;
   adjust(g, { happiness: Math.round(s.happiness * k), health: s.health });
   g.addictions[id] = clamp((g.addictions[id] ?? 0) + s.hook);

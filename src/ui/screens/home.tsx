@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ageUp, currentCountry, fullName, inPrison, jobTitle, money, playerAge, player, programById, rankName, royalTitle, officeTitle } from '../../engine';
+import { ageUp, currentCountry, householdTier, supportedByHousehold, fullName, inPrison, jobTitle, money, playerAge, player, programById, rankName, royalTitle, officeTitle } from '../../engine';
 import { avatar } from '../avatar';
 import { Bar } from '../components';
 import { useNav, type Route } from '../nav';
@@ -17,6 +17,7 @@ export function HomeScreen() {
   const me = player(g);
   const age = playerAge(g);
   const prison = inPrison(g);
+  const kid = supportedByHousehold(g);
   const role = prison
     ? `⛓️ Inmate · ${g.crime.prison!.yearsLeft} yr left`
     : g.military ? `🎖️ ${rankName(g.military)}`
@@ -39,7 +40,11 @@ export function HomeScreen() {
           <Text style={[styles.sub, { color: t.sub }]} numberOfLines={1}>{role}</Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={[styles.money, { color: g.money < 0 ? t.danger : t.success }]}>{money(g.money)}</Text>
+          {kid ? (
+            <Text style={[styles.money, { color: t.text, fontSize: 14 }]}>{householdTier(g).emoji} {householdTier(g).label}</Text>
+          ) : (
+            <Text style={[styles.money, { color: g.money < 0 ? t.danger : t.success }]}>{money(g.money)}</Text>
+          )}
           <Text style={[styles.sub, { color: t.sub }]}>{currentCountry(g).emoji} Age {age} · Gen {g.generation}</Text>
         </View>
         <Pressable onPress={() => nav.push({ name: 'profile' })} hitSlop={10} style={{ marginLeft: 12 }} accessibilityRole="button" accessibilityLabel="Menu">

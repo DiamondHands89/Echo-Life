@@ -6,6 +6,7 @@ import { ChoiceProvider } from './src/ui/components';
 import { NavProvider, useNav } from './src/ui/nav';
 import { Overlays } from './src/ui/overlays';
 import { AdOverlay } from './src/ui/adOverlay';
+import { MiniGameProvider } from './src/ui/minigames';
 import { AssetsScreen, ShopScreen } from './src/ui/screens/assets';
 import { ActivitiesScreen, CrimeScreen, HobbiesScreen, PetsScreen, SocialScreen } from './src/ui/screens/activities';
 import { DeathScreen } from './src/ui/screens/death';
@@ -85,8 +86,10 @@ export default function App() {
     <SafeAreaProvider>
       <View style={{ flex: 1, backgroundColor: t.bg }}>
         <ChoiceProvider>
-          <Root />
-          <AdOverlay />
+          <MiniGameProvider>
+            <Root />
+            <AdOverlay />
+          </MiniGameProvider>
         </ChoiceProvider>
       </View>
       <StatusBar style="auto" />

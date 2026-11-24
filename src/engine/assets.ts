@@ -1,4 +1,4 @@
-import { adjust, clamp, isAlive, money, playerAge, say } from './core';
+import { adjust, clamp, isAlive, money, playerAge, say, spend } from './core';
 import { kinLabel } from './family';
 import { currentCountry } from './world';
 import { chance, int, normal, pick, uid } from './rng';
@@ -66,11 +66,20 @@ export function buy(g: GameState, item: ShopItem, financed = false): void {
     say(g, `🏦 The bank denied your loan for the ${item.name}. You need more income.`);
     return;
   }
-  if (g.money < down) {
-    say(g, `You can't afford the ${item.name} (${money(down)} needed).`);
-    return;
+  if (playerAge(g) < 18) {
+    if (financed) {
+      say(g, `You're too young to take out a loan.`);
+      return;
+    }
+    // A parent or guardian decides whether to buy it for you.
+    if (!spend(g, item.price, `a ${item.name}`)) return;
+  } else {
+    if (g.money < down) {
+      say(g, `You can't afford the ${item.name} (${money(down)} needed).`);
+      return;
+    }
+    g.money -= down;
   }
-  g.money -= down;
   const a: Asset = {
     id: uid('a'),
     kind: item.kind,

@@ -1,5 +1,5 @@
 import {
-  buy, canMortgage, describeHousehold, money, moveOut, netWorth, ownsHome, playerAge, portfolioValue, repair, sell, SHOP, toggleRental, type Asset,
+  buy, canMortgage, describeHousehold, householdAdults, householdTier, kinLabel, supportedByHousehold, money, moveOut, netWorth, ownsHome, playerAge, portfolioValue, repair, sell, SHOP, toggleRental, type Asset,
 } from '../../engine';
 import { Bar, Info, Row, Screen, Section, useChoice } from '../components';
 import { useNav } from '../nav';
@@ -15,6 +15,15 @@ export function AssetsScreen() {
   const age = playerAge(g);
   return (
     <Screen title="Assets">
+      {supportedByHousehold(g) ? (
+        <Section title="Household finances" note="While you're a kid living at home, the adults in your household pay for activities, lessons and purchases, depending on what they can afford and how generous they feel. Your own money (from a part-time job or gifts) is yours to keep.">
+          <Row emoji={householdTier(g).emoji} title={householdTier(g).label} subtitle={householdTier(g).desc} />
+          {householdAdults(g).map((p, i, arr) => (
+            <Row key={p.id} emoji="👤" title={`${kinLabel(g, p.id) ?? 'Guardian'} ${p.first}`} subtitle={p.occupation ?? undefined} last={i === arr.length - 1} />
+          ))}
+        </Section>
+      ) : null}
+
       <Section title="Finances">
         <Row emoji="💵" title={`Bank: ${money(g.money)}`} subtitle={`Net worth: ${money(netWorth(g))}${g.education.studentLoans ? ` · Student loans ${money(g.education.studentLoans)}` : ''}`} />
         <Row emoji="📈" title="Investments" subtitle={age < 14 ? 'Available at 14' : `Portfolio: ${money(portfolioValue(g))}`} disabled={age < 14} onPress={() => nav.push({ name: 'investments' })} />

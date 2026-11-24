@@ -2,6 +2,7 @@
 
 import { adjust, clamp, diminish, money, playerAge, player, say, spend, floorCloseness } from './core';
 import { PET_NAMES } from './names';
+import { perfMult } from './minigames';
 import { ask, defineHandler } from './prompts';
 import { chance, int, pick, random, uid } from './rng';
 import type { GameState, Pet } from './types';
@@ -103,8 +104,8 @@ export const HOBBIES = [
   { id: 'dance', label: 'Dance', emoji: '💃', minAge: 4 },
   { id: 'cooking', label: 'Cooking', emoji: '🍳', minAge: 8 },
   { id: 'basketball', label: 'Basketball', emoji: '🏀', minAge: 6 },
-  { id: 'soccer', label: 'Soccer', emoji: '⚽', minAge: 5 },
-  { id: 'football', label: 'Football', emoji: '🏈', minAge: 7 },
+  { id: 'soccer', label: 'Football (Soccer)', emoji: '⚽', minAge: 5 },
+  { id: 'football', label: 'American Football', emoji: '🏈', minAge: 7 },
   { id: 'baseball', label: 'Baseball', emoji: '⚾', minAge: 6 },
   { id: 'tennis', label: 'Tennis', emoji: '🎾', minAge: 6 },
   { id: 'hockey', label: 'Hockey', emoji: '🏒', minAge: 6 },
@@ -124,7 +125,8 @@ export function skillLabel(n: number): string {
   return 'Beginner';
 }
 
-export function practice(g: GameState, id: string): void {
+/** Practice a hobby; `perf` is the mini-game score (0..1) that scales the gain. */
+export function practice(g: GameState, id: string, perf?: number): void {
   const h = hobbyById(id);
   if (!h) return;
   const k = diminish(g, `hobby:${id}`, 3);
@@ -134,7 +136,7 @@ export function practice(g: GameState, id: string): void {
   }
   const cur = g.hobbies[id] ?? 0;
   const youth = playerAge(g) < 25 ? 1.3 : 1;
-  const gain = Math.round((4 + random() * 6) * k * youth * (cur < 50 ? 1 : 0.6));
+  const gain = Math.round((4 + random() * 6) * k * youth * (cur < 50 ? 1 : 0.6) * perfMult(perf));
   if (g.hobbies[id] === undefined) say(g, `${h.emoji} You took up ${h.label.toLowerCase()}!`);
   g.hobbies[id] = clamp(cur + gain);
   adjust(g, { happiness: 2, ...(['basketball', 'soccer', 'football', 'baseball', 'tennis', 'hockey', 'swimming', 'boxing', 'martialarts', 'dance'].includes(id) ? { health: 2 } : { smarts: 1 }) });
@@ -190,7 +192,7 @@ export function adoptPet(g: GameState, from: 'shelter' | number): void {
   }
   const sp = from === 'shelter' ? pick(SPECIES.filter((s) => s.price < 2000)) : SPECIES[from];
   const cost = from === 'shelter' ? 100 : sp.price;
-  if (playerAge(g) >= 12 && !spend(g, cost, `a ${sp.name.toLowerCase()}`)) return;
+  if (!spend(g, cost, `a ${sp.name.toLowerCase()}`)) return;
   const pet: Pet = {
     id: uid('pet'),
     name: pick(PET_NAMES),

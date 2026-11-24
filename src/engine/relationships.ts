@@ -13,7 +13,8 @@ import { chance, int, pick } from './rng';
 import type { GameState, Person, Relation } from './types';
 import { candidateGender } from './identity';
 import { hasEntitlement } from './entitlements';
-import { pluralMarriageLegal } from './world';
+import { laws } from './world';
+import { isTeachingStaff, rosterInteractions, rosterLabel } from './rosters';
 
 export const ACTIVE_ROMANCE = ['partner', 'fiance', 'spouse'] as const;
 
@@ -69,6 +70,8 @@ export function labelFor(g: GameState, id: string): string {
   if (r?.romance) parts.push(romanceLabel(r));
   if (kin && r?.romance !== 'spouse') parts.push(kin);
   if (r?.social && !kin) parts.push(socialLabel(r));
+  const role = rosterLabel(g, id);
+  if (role && !kin && !r?.romance) parts.unshift(role);
   if (!parts.length && r?.context) parts.push(cap(r.context));
   return parts.join(' · ') || 'Acquaintance';
 }
@@ -127,7 +130,7 @@ function compliment(g: GameState, id: string): void {
 
 function gift(g: GameState, id: string): void {
   const p = g.people[id];
-  const cost = playerAge(g) < 16 ? 20 : 150;
+  const cost = playerAge(g) < 16 ? 25 : 150;
   if (!spend(g, cost, 'a gift')) return;
   bump(g, id, Math.round(int(6, 12) * diminish(g, `gift:${id}`, 2)));
   say(g, `🎁 You gave ${p.first} ${pick(['a thoughtful card', 'flowers', 'a book', 'concert tickets', 'a homemade gift', 'a cozy sweater'])}.`);
@@ -280,6 +283,7 @@ export function interactionsFor(g: GameState, id: string): Interaction[] {
     { id: 'compliment', label: 'Compliment', run: compliment },
     { id: 'gift', label: 'Give a gift', run: gift },
   ];
+  list.push(...rosterInteractions(g, id));
   if (theirAge >= 18 && p.wealth > 0) list.push({ id: 'money', label: 'Ask for money', run: askForMoney });
   if (kin && theirAge >= 60) list.push({ id: 'advice', label: 'Ask for life advice', run: adviceFromElder });
   if (r.social === 'enemy') list.push({ id: 'reconcile', label: 'Try to reconcile', run: reconcile });
@@ -289,7 +293,7 @@ export function interactionsFor(g: GameState, id: string): Interaction[] {
   if (myAge >= 8) list.push({ id: 'fight', label: 'Start a fight', run: fight });
 
   // Romance
-  const canRomance = !kin && myAge >= 14 && theirAge >= 14 && Math.abs(theirAge - myAge) <= Math.max(4, myAge / 3) && (myAge >= 18) === (theirAge >= 18);
+  const canRomance = !kin && !isTeachingStaff(g, id) && myAge >= 14 && theirAge >= 14 && Math.abs(theirAge - myAge) <= Math.max(4, myAge / 3) && (myAge >= 18) === (theirAge >= 18);
   if (canRomance && !r.romance) list.push({ id: 'askout', label: 'Ask out on a date', run: (gg, pid) => askOut(gg, pid) });
   if (canRomance && r.romance === 'ex') list.push({ id: 'rekindle', label: 'Try to rekindle', run: (gg, pid) => askOut(gg, pid) });
   if (r.romance === 'fling') {
@@ -522,16 +526,32 @@ function askPrenup(g: GameState, id: string): void {
   }
 }
 
-/** Will a new wedding be legally recognized in the current country? */
-export function nextMarriageLegal(g: GameState): boolean {
-  return pluralMarriageLegal(g) || !spouses(g).some((s) => g.relations[s.id].legal !== false);
+/**
+ * Would marrying `partnerId` be legally recognized where the player lives?
+ * Checks same-sex marriage and plural marriage (including polygyny-only law).
+ */
+export function marriageLegality(g: GameState, partnerId: string): { legal: boolean; reason?: string } {
+  const L = laws(g);
+  const me = player(g);
+  const p = g.people[partnerId];
+  if (!p) return { legal: false };
+  const sameSex = me.gender === p.gender || me.gender === 'nonbinary' || p.gender === 'nonbinary';
+  if (sameSex && !L.sameSexMarriage) return { legal: false, reason: `Same-sex marriage isn't legally recognized in ${L.country.name}` };
+  const legalSpouses = spouses(g).filter((s) => s.id !== partnerId && g.relations[s.id].legal !== false);
+  if (!legalSpouses.length || L.pluralMarriage === 'legal') return { legal: true };
+  if (L.pluralMarriage === 'polygyny') {
+    if (me.gender === 'male' && p.gender === 'female' && legalSpouses.every((s) => s.gender === 'female')) return { legal: true };
+    return { legal: false, reason: `${L.country.name} only recognizes a husband taking more than one wife` };
+  }
+  return { legal: false, reason: `Plural marriage isn't legal in ${L.country.name}` };
 }
 
 function planWedding(g: GameState, id: string): void {
   const p = g.people[id];
   const objecting = spouses(g).filter((s) => !(g.relations[s.id].knows && g.relations[s.id].accepts));
   let warn = objecting.length ? `\n\n⚠️ ${objecting.map((s) => s.first).join(' and ')} hasn't agreed to you taking another spouse.` : '';
-  if (!nextMarriageLegal(g)) warn += `\n\n⚖️ Plural marriage isn't legal here, so this will be a commitment ceremony without legal recognition.`;
+  const legality = marriageLegality(g, id);
+  if (!legality.legal) warn += `\n\n⚖️ ${legality.reason}, so this will be a commitment ceremony without legal recognition.`;
   if (r_prenupNote(g, id)) warn += `\n\n📜 A prenup is in place.`;
   ask(g, 'rel.wedding', 'Wedding', `How will you marry ${p.first}?${warn}`, ['Courthouse ($150)', 'Backyard family wedding ($6,000)', 'Grand wedding ($45,000)', 'Not yet'], { id });
 }
@@ -552,7 +572,7 @@ defineHandler('rel.wedding', (g, c, ctx) => {
   }
   const r = relation(g, id);
   r.romance = 'spouse';
-  r.legal = nextMarriageLegalExcept(g, id);
+  r.legal = marriageLegality(g, id).legal;
   marry(player(g), p);
   g.milestones.maxSpouses = Math.max(g.milestones.maxSpouses ?? 0, spouses(g).length);
   adjust(g, { happiness: [8, 14, 18][c] });
@@ -565,10 +585,6 @@ defineHandler('rel.wedding', (g, c, ctx) => {
 
 function r_prenupNote(g: GameState, id: string): boolean {
   return !!g.relations[id]?.prenup;
-}
-
-function nextMarriageLegalExcept(g: GameState, id: string): boolean {
-  return pluralMarriageLegal(g) || !spouses(g).some((s) => s.id !== id && g.relations[s.id].legal !== false);
 }
 
 function moveInTogether(g: GameState, id: string): void {

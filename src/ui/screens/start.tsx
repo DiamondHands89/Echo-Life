@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CHALLENGES, COUNTRIES, productById, RELIGIONS, SEXUALITIES, type Gender, type NewLifeOptions, type Sexuality } from '../../engine';
+import { availableCountries, CHALLENGES, productById, RELIGIONS, SEXUALITIES, type Gender, type NewLifeOptions, type Sexuality } from '../../engine';
 import { Button } from '../components';
-import { store } from '../store';
+import { store, useStore } from '../store';
 import { useTheme } from '../theme';
 
 type Opt<T> = { id: T; label: string };
@@ -31,12 +31,15 @@ const R = 'random' as const;
 
 export function StartScreen() {
   const t = useTheme();
+  useStore();
   const insets = useSafeAreaInsets();
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
   const [gender, setGender] = useState<Gender | 'random'>(R);
   const [custom, setCustom] = useState(false);
   const [country, setCountry] = useState<string>(R);
+  const [region, setRegion] = useState<string>(R);
+  const chosen = country === R ? undefined : availableCountries().find((c) => c.id === country);
   const [wealth, setWealth] = useState<'random' | 'poor' | 'average' | 'rich'>(R);
   const [size, setSize] = useState<'random' | 'small' | 'average' | 'huge'>(R);
   const [royal, setRoyal] = useState<'no' | 'yes'>('no');
@@ -54,7 +57,8 @@ export function StartScreen() {
     };
     if (custom) {
       Object.assign(opts, {
-        country: country === R ? undefined : country,
+        country: chosen ? country : undefined,
+        region: region === R ? undefined : region,
         wealth: wealth === R ? undefined : wealth,
         familySize: size === R ? undefined : size,
         royal: royal === 'yes',
@@ -92,7 +96,18 @@ export function StartScreen() {
       </Pressable>
       {custom ? (
         <>
-          <Chips label="COUNTRY" value={country} onChange={setCountry} options={[{ id: R, label: 'Random' }, ...COUNTRIES.map((c) => ({ id: c.id, label: `${c.emoji} ${c.name}` }))]} />
+          <Chips
+            label={store.enabled('realWorld') ? 'COUNTRY · THE REAL WORLD' : 'COUNTRY'}
+            value={country}
+            onChange={(v) => {
+              setCountry(v);
+              setRegion(R);
+            }}
+            options={[{ id: R, label: 'Random' }, ...availableCountries().map((c) => ({ id: c.id, label: `${c.emoji} ${c.name}` }))]}
+          />
+          {chosen?.regions?.length ? (
+            <Chips label={(chosen.regionLabel ?? 'Region').toUpperCase()} value={region} onChange={setRegion} options={[{ id: R, label: 'Random' }, ...chosen.regions.map((r) => ({ id: r.id, label: r.name }))]} />
+          ) : null}
           <Chips label="FAMILY WEALTH" value={wealth} onChange={setWealth} options={[{ id: R, label: 'Random' }, { id: 'poor', label: 'Poor' }, { id: 'average', label: 'Average' }, { id: 'rich', label: 'Wealthy' }]} />
           <Chips label="EXTENDED FAMILY SIZE" value={size} onChange={setSize} options={[{ id: R, label: 'Random' }, { id: 'small', label: 'Small' }, { id: 'average', label: 'Average' }, { id: 'huge', label: 'Huge' }]} />
           <Chips label="BORN ROYAL" value={royal} onChange={setRoyal} options={[{ id: 'no', label: 'No' }, { id: 'yes', label: '👑 Yes (moves you to a monarchy)' }]} />

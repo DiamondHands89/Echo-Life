@@ -7,7 +7,7 @@ import { familyOf } from './family';
 import { ask, defineHandler } from './prompts';
 import { chance, int, normal, pick, shuffle } from './rng';
 import type { GameState } from './types';
-import { currentCountry, type Country } from './world';
+import { currentCountry, laws, type Country, type OfficeKey } from './world';
 
 export const ACTIVISM_MIN_AGE = 16;
 
@@ -41,7 +41,18 @@ export const OFFICES: Office[] = [
 ];
 
 export const officeById = (id: string) => OFFICES.find((o) => o.id === id)!;
-export const officeTitle = (g: GameState, id: string) => officeById(id).title(currentCountry(g));
+/** Office title in a country (real countries use their own names). */
+export function titleIn(c: Country, o: Office): string {
+  return c.officeTitles?.[o.id as OfficeKey] ?? (o.id === 'leader' ? c.leaderTitle : o.title(c));
+}
+
+/** Minimum age for an office in a country; null when no such elected office exists. */
+export function minAgeIn(c: Country, o: Office): number | null {
+  const v = c.officeAges?.[o.id as OfficeKey];
+  return v === undefined ? o.minAge(c) : v;
+}
+
+export const officeTitle = (g: GameState, id: string) => titleIn(currentCountry(g), officeById(id));
 
 function heldLevel(g: GameState): number {
   const h = g.politics.highestOffice;
@@ -51,9 +62,13 @@ function heldLevel(g: GameState): number {
 export function officeEligibility(g: GameState, o: Office): string | null {
   const c = currentCountry(g);
   const age = playerAge(g);
-  if (age < o.minAge(c)) return `Minimum age in ${c.name}: ${o.minAge(c)}`;
+  const min = minAgeIn(c, o);
+  if (min === null) return `${c.name} has no elected office like this`;
+  if (age < min) return `Minimum age in ${c.name}: ${min}`;
   if (o.level === 1 && g.politics.activism < 20 && !g.politics.party) return 'Join a party or build activism (20+) first';
-  if (o.level > 1 && heldLevel(g) < o.level - 1) return 'Hold a lower office first';
+  // The rung below is the highest level that exists in this country.
+  const below = Math.max(0, ...OFFICES.filter((x) => x.level < o.level && minAgeIn(c, x) !== null).map((x) => x.level));
+  if (o.level > 1 && heldLevel(g) < below) return 'Hold a lower office first';
   if (g.crime.prison) return 'Not while in prison';
   if (g.politics.office?.id === o.id) return 'You hold this office';
   if (g.politics.campaign) return 'Already campaigning';
@@ -121,8 +136,8 @@ export const ACTIVISM_ACTIONS: { id: string; label: string; emoji: string; run: 
   {
     id: 'vote', label: 'Vote in the election', emoji: '🗳️',
     run: (g) => {
-      const c = currentCountry(g);
-      if (playerAge(g) < c.votingAge) return say(g, `The voting age in ${c.name} is ${c.votingAge}.`);
+      const L = laws(g);
+      if (playerAge(g) < L.votingAge) return say(g, `The voting age in ${L.region?.name ?? L.country.name} is ${L.votingAge}.`);
       if (g.year % 2 !== 0) return say(g, `There's no election this year.`);
       if (!diminish(g, 'pol:vote', 1)) return say(g, `You already voted this year.`);
       g.politics.activism = clamp(g.politics.activism + 2);
@@ -138,12 +153,12 @@ export const ACTIVISM_ACTIONS: { id: string; label: string; emoji: string; run: 
 export function startCampaign(g: GameState, officeId: string): void {
   const o = officeById(officeId);
   const why = officeEligibility(g, o);
-  if (why) return say(g, `You can't run for ${o.title(currentCountry(g))}: ${why}.`);
+  if (why) return say(g, `You can't run for ${titleIn(currentCountry(g), o)}: ${why}.`);
   const fee = o.level * 1500;
   if (!spend(g, fee, 'the filing fee')) return;
   const base = 28 + g.politics.activism / 5 + g.fame.fame / 4 + (g.politics.party ? 6 : -4) + heldLevel(g) * 2;
   g.politics.campaign = { officeId, support: Math.round(clamp(base + normal(0, 4), 5, 70)), funds: 0 };
-  say(g, `📣 You announced your run for ${o.title(currentCountry(g))}! The election is at the end of this year.`);
+  say(g, `📣 You announced your run for ${titleIn(currentCountry(g), o)}! The election is at the end of this year.`);
 }
 
 export const CAMPAIGN_ACTIONS: { id: string; label: string; run: (g: GameState) => void }[] = [
