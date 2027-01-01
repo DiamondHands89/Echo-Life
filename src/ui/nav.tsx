@@ -32,7 +32,8 @@ export type Route =
   | { name: 'identity' }
   | { name: 'fertility' }
   | { name: 'godMode' }
-  | { name: 'trophies' };
+  | { name: 'trophies' }
+  | { name: 'appearance' };
 
 interface Nav {
   route: Route;

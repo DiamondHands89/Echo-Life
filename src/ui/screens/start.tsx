@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { availableCountries, CHALLENGES, productById, RELIGIONS, SEXUALITIES, type Gender, type NewLifeOptions, type Sexuality } from '../../engine';
+import { availableCountries, CHALLENGES, lookAtAge, productById, RELIGIONS, SEXUALITIES, type Appearance, type Gender, type NewLifeOptions, type Sexuality } from '../../engine';
+import { FigureView } from '../figure/FigureView';
+import { CreatorScreen, newDesign } from './creator';
 import { Button } from '../components';
 import { store, useStore } from '../store';
 import { useTheme } from '../theme';
@@ -46,6 +48,8 @@ export function StartScreen() {
   const [sexuality, setSexuality] = useState<Sexuality | 'random'>(R);
   const [religion, setReligion] = useState<string>('family');
   const [challenge, setChallenge] = useState<string>('none');
+  const [look, setLook] = useState<Appearance | null>(null);
+  const [designing, setDesigning] = useState(false);
 
   const start = (random = false) => {
     if (random) return store.newLife({});
@@ -54,6 +58,7 @@ export function StartScreen() {
       last: last.trim() || undefined,
       gender: gender === R ? undefined : gender,
       challenge: challenge === 'none' ? undefined : challenge,
+      look: look ?? undefined,
     };
     if (custom) {
       Object.assign(opts, {
@@ -68,6 +73,20 @@ export function StartScreen() {
     }
     store.newLife(opts);
   };
+
+  if (designing) {
+    return (
+      <CreatorScreen
+        initial={look ?? newDesign(gender)}
+        gender={gender}
+        onCancel={() => setDesigning(false)}
+        onDone={(a) => {
+          setLook(a);
+          setDesigning(false);
+        }}
+      />
+    );
+  }
 
   const input = [styles.input, { color: t.text, backgroundColor: t.card, borderColor: t.border }];
   const ch = CHALLENGES.find((c) => c.id === challenge);
@@ -87,6 +106,22 @@ export function StartScreen() {
       <Text style={[styles.label, { color: t.sub }]}>FAMILY NAME (OPTIONAL)</Text>
       <TextInput value={last} onChangeText={setLast} placeholder="Random" placeholderTextColor={t.sub} style={input} maxLength={24} />
       <Chips label="GENDER" value={gender} onChange={setGender} options={[{ id: R, label: 'Random' }, { id: 'female', label: 'Female' }, { id: 'male', label: 'Male' }, { id: 'nonbinary', label: 'Nonbinary' }]} />
+
+      <Text style={[styles.label, { color: t.sub }]}>YOUR LOOK · DIAMOND ENGINE</Text>
+      {look ? (
+        <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border, padding: 10 }]}>
+          <FigureView people={[lookAtAge(look, 25, { seed: 'you' })]} height={220} background={t.cardAlt} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button title="✏️ Edit look" kind="secondary" onPress={() => setDesigning(true)} style={{ flex: 1 }} />
+            <Button title="🧬 Let my genes decide" kind="secondary" onPress={() => setLook(null)} style={{ flex: 1 }} />
+          </View>
+        </View>
+      ) : (
+        <Pressable onPress={() => setDesigning(true)} style={[styles.card, { backgroundColor: t.card, borderColor: t.border, marginBottom: 0 }]} accessibilityRole="button">
+          <Text style={{ color: t.accent, fontWeight: '700', fontSize: 16 }}>🎨 Design your look</Text>
+          <Text style={{ color: t.sub, fontSize: 13 }}>{"Body, face, hair, colours and fine details, in 3D. Skip it and you'll inherit a look from your parents."}</Text>
+        </Pressable>
+      )}
 
       <Chips label="CHALLENGE" value={challenge} onChange={setChallenge} options={[{ id: 'none', label: 'None' }, ...CHALLENGES.map((c) => ({ id: c.id, label: `${c.emoji} ${c.name}${c.requires && !store.has(c.requires) ? ' 🔒' : ''}` }))]} />
       {ch ? <Text style={[styles.hint, { color: t.sub }]}>{ch.desc}{ch.setup ? ' (sets up your starting scenario)' : ''}{ch.requires && !store.has(ch.requires) ? ` Requires ${productById(ch.requires)!.name} (${productById(ch.requires)!.price}) — available in the Store once you start.` : ''}</Text> : null}

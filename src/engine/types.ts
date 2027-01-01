@@ -1,6 +1,8 @@
 // Core data model for Echo Life. Everything in GameState is plain JSON so the
 // whole game can be saved to device storage and restored.
 
+import type { Appearance } from './appearance';
+
 export type Gender = 'male' | 'female' | 'nonbinary';
 
 export interface Stats {
@@ -40,6 +42,8 @@ export interface Person {
   devout?: number;
   /** Country id where this person lives. */
   country?: string;
+  /** What they look like (drawn by Diamond Engine); inherited from their parents. */
+  look?: Appearance;
 }
 
 export type RomanceKind = 'fling' | 'partner' | 'fiance' | 'spouse' | 'ex' | 'exspouse';

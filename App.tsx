@@ -18,6 +18,7 @@ import { InvestmentsScreen, WillScreen } from './src/ui/screens/finance';
 import { FertilityScreen, IdentityScreen, SubstancesScreen } from './src/ui/screens/self';
 import { WorldScreen } from './src/ui/screens/world';
 import { ProfileScreen } from './src/ui/screens/profile';
+import { AppearanceScreen } from './src/ui/screens/appearance';
 import { FamilyTreeScreen, PersonScreen, RelationshipsScreen } from './src/ui/screens/relationships';
 import { StartScreen } from './src/ui/screens/start';
 import { useStore } from './src/ui/store';
@@ -54,6 +55,7 @@ function Router() {
     case 'fertility': return <FertilityScreen />;
     case 'godMode': return <GodModeScreen />;
     case 'trophies': return <TrophiesScreen />;
+    case 'appearance': return <AppearanceScreen />;
   }
 }
 

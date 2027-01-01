@@ -14,6 +14,7 @@ export function ProfileScreen() {
   return (
     <Screen title="Profile">
       <Section title={fullName(me)}>
+        <Row emoji="🪞" title="Appearance" subtitle="See yourself in 3D, your family resemblance, and the salon" onPress={() => nav.push({ name: 'appearance' })} />
         <Row emoji="🎂" title={`Age ${playerAge(g)} · born ${me.birthYear}`} subtitle={`Generation ${g.generation}${g.royal ? ` · ${royalTitle(g)} of the ${g.royal.house}` : ''}`} />
         <Row emoji={currentCountry(g).emoji} title={placeName(g)} subtitle={currentCountry(g).real ? 'The Real World' : undefined} onPress={() => nav.push({ name: 'world' })} />
         <Row emoji="🏳️‍🌈" title={`${sexualityLabel(g.sexuality)} · ${religionLabel(g.religion)}`} subtitle="Identity" onPress={() => nav.push({ name: 'identity' })} />

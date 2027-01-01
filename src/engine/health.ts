@@ -5,6 +5,7 @@ import { perfMult } from './minigames';
 import { ask, defineHandler } from './prompts';
 import { chance, int, pick, random, uid } from './rng';
 import type { GameState, Illness } from './types';
+import { reshapeFeature } from './appearance';
 
 const ILLNESSES: { name: string; severity: number; chronic: boolean; minAge: number; weight: number }[] = [
   { name: 'the flu', severity: 4, chronic: false, minAge: 0, weight: 10 },
@@ -181,7 +182,8 @@ export const ACTIVITIES: Activity[] = [
         say(g, `😱 Your plastic surgery was botched!`);
         adjust(g, { looks: -15, happiness: -12, health: -5 });
       } else {
-        say(g, `✨ Your plastic surgery was a success.`);
+        const part = reshapeFeature(player(g));
+        say(g, `✨ Your plastic surgery was a success${part ? `: you now have a ${part}` : ''}.`);
         adjust(g, { looks: int(8, 16), happiness: 6 });
       }
     },

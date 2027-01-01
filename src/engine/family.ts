@@ -3,6 +3,7 @@
 import { ageOf, bump, clamp, fullName, isAlive, money, player, relation, say } from './core';
 import { firstName, lastName, randomGender } from './names';
 import { randomReligion } from './faiths';
+import { giveLook } from './appearance';
 import { chance, int, normal, pick, random, uid } from './rng';
 import type { GameState, Gender, Person } from './types';
 
@@ -54,6 +55,7 @@ export function createPerson(g: GameState, o: PersonOpts): Person {
   }
   g.people[p.id] = p;
   for (const pid of p.parentIds) g.people[pid]?.childIds.push(p.id);
+  giveLook(g, p);
   return p;
 }
 
