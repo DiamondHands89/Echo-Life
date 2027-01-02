@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { Text, View } from 'react-native';
 import {
   adopt, ageOf, familyOf, familyReunion, findDates, flings, fullName, interactionsFor, inviteToLive, isActiveRomance, isAlive,
-  kinLabel, labelFor, makeFriends, moveInWith, partners, playerAge, money, godAdjustPerson, productById, bundleById, type FamilyGroup, type GameState,
+  kinLabel, labelFor, makeFriends, player, portraitOf, moveInWith, partners, playerAge, money, godAdjustPerson, productById, bundleById, type FamilyGroup, type GameState,
 } from '../../engine';
 import { avatar } from '../avatar';
+import { FigureView } from '../figure/FigureView';
 import { Bar, Button, Info, Pill, Row, Screen, Section, useChoice } from '../components';
 import { AdorableSwitch } from './extras';
 import { useNav } from '../nav';
@@ -152,6 +154,7 @@ export function PersonScreen({ id }: { id: string }) {
   const myAge = playerAge(g);
   return (
     <Screen title={p.first}>
+      <PersonLook id={id} />
       <View style={{ alignItems: 'center', marginBottom: 16 }}>
         <Text style={{ fontSize: 64 }}>{avatar(p, age)}</Text>
         <Text style={{ fontSize: 22, fontWeight: '800', color: t.text }}>{fullName(p)}</Text>
@@ -251,4 +254,23 @@ export function FamilyTreeScreen() {
 function isBloodRelative(g: GameState, id: string): boolean {
   const f = familyOf(g, g.playerId).find((x) => x.id === id);
   return !!f && f.group !== 'inlaws' && !/Step|by marriage|in-law/i.test(f.label);
+}
+
+/** Their look, drawn by Diamond Engine, alone or side by side with you. */
+function PersonLook({ id }: { id: string }) {
+  const g = useGame();
+  const t = useTheme();
+  const [open, setOpen] = useState<'off' | 'them' | 'both'>('off');
+  const p = g.people[id];
+  if (!p) return null;
+  const people = open === 'both' ? [portraitOf(g, p), portraitOf(g, player(g))] : [portraitOf(g, p)];
+  return (
+    <View style={{ marginBottom: 12 }}>
+      <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center' }}>
+        <Button title={open === 'them' ? 'Hide' : `👁 See ${p.first}`} kind="secondary" onPress={() => setOpen(open === 'them' ? 'off' : 'them')} />
+        <Button title={open === 'both' ? 'Hide' : '👥 Side by side'} kind="secondary" onPress={() => setOpen(open === 'both' ? 'off' : 'both')} />
+      </View>
+      {open !== 'off' ? <View style={{ marginTop: 10 }}><FigureView people={people} height={300} background={t.card} spin={open === 'them'} /></View> : null}
+    </View>
+  );
 }

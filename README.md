@@ -48,6 +48,9 @@ It's in the same genre as other life sims, with two big differences:
 | School & work rosters | See your classmates, teachers and principal, or coworkers, manager and director, before interacting; teachers help with grades, coworkers with projects, and your manager's opinion affects promotions |
 | Mini-games | Every effort-based activity, sport and skill has a mini-game (timing, sprint, sequence memory, reaction, quiz, breathing, moving target, color match). Your score scales the boost from ×0.3 to ×1.5 |
 | Household finances | Childhood comes with a household financial status (struggling → wealthy). Until 18, the adults you live with pay for activities and purchases based on what they can afford and how generous they are |
+| **Character design (Diamond Engine)** | A 3D character creator before you are born: frame, 8 physiques, height, 8 face shapes, eyes, nose, lips, brows, marks, 51 hairstyles in 4 textures, beards, skin/hair/eye colours, a favourite colour you wear, and 20 fine-tune sliders. Preview yourself at any age. Skip it and you inherit a look from your parents |
+| Heredity & aging | Everyone in the family tree has a look inherited from their parents (skin between theirs, the darker eyes and hair more often, features from either side) and hidden genes for when hair greys and whether it thins. People grow up, grey, soften and get the lines of the years. Clothes follow your life: scrubs, uniforms, suits, a chef's toque, a prison jumpsuit, a crown |
+| Appearance & salon | See yourself in 3D, beside your family, or in 20 years; see which traits came from which parent; change your hairstyle, colour and beard at the salon (your guardians pay while you're a kid); plastic surgery reshapes a feature; see anyone in your life in 3D |
 | Custom scenarios | Choose country, family wealth, family size, royal birth, sexuality and religion when starting a life |
 | Paid extras | See *Monetization* below: itemized careers, The Lovers, Too Adorable, Time Machine, God Mode, bundles, gems and quick revives |
 
@@ -139,8 +142,16 @@ src/engine/             Pure TypeScript game engine (no React), fully serializab
   world.ts identity.ts substances.ts investing.ts military.ts politics.ts royalty.ts
   legacy.ts             Wills, estates, ribbons, challenges
   entitlements.ts godmode.ts
+  appearance.ts         Looks, heredity, aging, clothes by role, the salon (data only: no three.js)
   game.ts               New life & scenarios, age-up loop, death, generational continuation
   prompts.ts            Choice prompts stored as data and resolved through a handler registry
 src/ui/                 React Native UI (store, navigation, components, screens)
+  figure/               The 3D view: an iframe on web, a WebView on iOS/Android
+  designer.tsx          Character design controls (chips, swatches, sliders)
+public/figure/          The Diamond Engine viewer page and a compiled copy of the engine
 tests/                  Vitest engine tests
 ```
+
+### Diamond Engine
+
+Characters are drawn by [Diamond Engine](https://github.com/DiamondHands89/Diamond-Engine), the engine of Warrior Legacy. `public/figure/diamond-engine.full.js` is a copy of its compiled `dist/diamond-engine.full.js` (three.js included). To update it, copy a new build over it and run `npm test`: a test checks that the option lists in `src/engine/appearance.ts` still match the engine's. On iOS and Android the viewer is loaded from the published site (`HOSTED_FIGURE_URL` in `src/ui/figure/shared.ts`), so the 3D view there needs a connection and the Pages site to be live.

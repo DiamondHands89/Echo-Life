@@ -25,6 +25,7 @@ import { describeHouseholdFinances, householdFinanceYear } from './household';
 import { ensureRosters } from './rosters';
 import { consequencesYear } from './dilemmas';
 import { diaryYear } from './diary';
+import { applyDesignedLook, ensureLooks, type Appearance } from './appearance';
 
 export interface NewLifeOptions {
   first?: string;
@@ -41,6 +42,8 @@ export interface NewLifeOptions {
   /** Religion id, or 'none'. Undefined = inherited from family. */
   religion?: string;
   challenge?: string;
+  /** A look designed in the character creator. */
+  look?: Appearance;
 }
 
 export function emptyState(year: number): GameState {
@@ -100,6 +103,7 @@ export function migrate(g: GameState): GameState {
   if (!g.countriesLived.length) g.countriesLived = [g.country];
   ensureMarket(g);
   ensureRosters(g);
+  ensureLooks(g);
   return g;
 }
 
@@ -122,6 +126,7 @@ export function newGame(opts: NewLifeOptions = {}): GameState {
     size: setup.familySize ?? opts.familySize,
   });
   for (const p of Object.values(g.people)) p.country = countryId;
+  if (opts.look) applyDesignedLook(g, me, opts.look);
   g.sexuality = opts.sexuality ?? randomSexuality();
   if (opts.religion) me.religion = opts.religion === 'none' ? undefined : opts.religion;
   g.religion = me.religion;

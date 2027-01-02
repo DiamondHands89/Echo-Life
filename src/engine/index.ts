@@ -28,5 +28,6 @@ export * from './rosters';
 export * from './minigames';
 export * from './dilemmas';
 export * from './diary';
+export * from './appearance';
 export { resolvePrompt, ask, notice } from './prompts';
 export { seed } from './rng';
