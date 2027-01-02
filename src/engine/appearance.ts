@@ -12,16 +12,16 @@ import type { GameState, Gender, Person } from './types';
 export interface Opt { id: string; label: string }
 
 /* ---------- Diamond Engine option tables ---------- */
-/** Physiques, with the numbers Diamond Engine uses for them (aging and lifestyle move `mus` and `soft`). */
+/** Physiques, with the numbers Diamond Engine uses for them (aging and lifestyle move `mus` and `soft`; `bust` and `hips` are a feminine figure's defaults). */
 export const BODIES = [
-  { id: 'slender', label: 'Slender', mus: 0.25, soft: 0 },
-  { id: 'lean', label: 'Lean', mus: 0.6, soft: 0 },
-  { id: 'athletic', label: 'Athletic', mus: 0.9, soft: 0 },
-  { id: 'muscular', label: 'Muscular', mus: 1.15, soft: 0 },
-  { id: 'mighty', label: 'Mighty', mus: 1.4, soft: 0.05 },
-  { id: 'stocky', label: 'Stocky', mus: 0.8, soft: 0.4 },
-  { id: 'full', label: 'Full', mus: 0.35, soft: 0.45 },
-  { id: 'heavy', label: 'Heavy', mus: 0.45, soft: 1 },
+  { id: 'slender', label: 'Slender', mus: 0.25, soft: 0, bust: 0.32, hips: 0.34 },
+  { id: 'lean', label: 'Lean', mus: 0.6, soft: 0, bust: 0.42, hips: 0.42 },
+  { id: 'athletic', label: 'Athletic', mus: 0.9, soft: 0, bust: 0.5, hips: 0.5 },
+  { id: 'muscular', label: 'Muscular', mus: 1.15, soft: 0, bust: 0.5, hips: 0.55 },
+  { id: 'mighty', label: 'Mighty', mus: 1.4, soft: 0.05, bust: 0.48, hips: 0.56 },
+  { id: 'stocky', label: 'Stocky', mus: 0.8, soft: 0.4, bust: 0.5, hips: 0.5 },
+  { id: 'full', label: 'Full', mus: 0.35, soft: 0.45, bust: 0.78, hips: 0.8 },
+  { id: 'heavy', label: 'Heavy', mus: 0.45, soft: 1, bust: 0.66, hips: 0.66 },
 ] as const;
 export const FACES: Opt[] = [
   { id: 'oval', label: 'Oval' }, { id: 'round', label: 'Round' }, { id: 'square', label: 'Square' }, { id: 'heart', label: 'Heart' },
@@ -104,6 +104,9 @@ export interface Appearance {
   body: string;
   /** Height, 0.9..1.1 (1 = average). */
   tall: number;
+  /** Feminine frames only, 0..1: how full the chest is, and the hips, seat and thighs. Unset = the physique's default. */
+  bust?: number;
+  hips?: number;
   face: string;
   nose: string;
   eyes: string;
@@ -288,6 +291,8 @@ export interface Portrait {
   tall: number;
   mus?: number;
   soft?: number;
+  bust?: number;
+  hips?: number;
   face: string;
   nose: string;
   eyes: string;
@@ -357,6 +362,12 @@ export function lookAtAge(l: Appearance, age: number, o: { health?: number; seed
     sleeve: h % 3,
     age,
   };
+  // Bust and hips are an adult's; a teenager grows into them.
+  if (l.fem && age >= 13) {
+    const grown = age >= 18 ? 1 : 0.55 + ((age - 13) / 5) * 0.45;
+    portrait.bust = round2((l.bust ?? B.bust) * grown);
+    portrait.hips = round2((l.hips ?? B.hips) * grown);
+  }
   if (age < 13) portrait.scale = round2(0.5 + age * 0.022);
   else if (age < 18) portrait.scale = round2((0.82 + (age - 13) * 0.034) * l.tall);
   // Middle age softens and old age thins the muscle; poor health shows too.

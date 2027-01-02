@@ -18,7 +18,7 @@ describe('appearance (Diamond Engine)', () => {
     expect(ids(E.HAIRSTYLES)).toEqual(ids(D.STYLES));
     expect(E.HAIRSTYLES.map((s) => s.kind)).toEqual(D.STYLES.map((s: { k: string }) => s.k));
     for (const m of E.MARKS) expect(ids(D.MARKS)).toContain(m.id);
-    expect(E.BODIES.map((b) => [b.id, b.mus, b.soft])).toEqual(D.BODIES.map((b: { id: string; mus: number; soft: number }) => [b.id, b.mus, b.soft]));
+    expect(E.BODIES.map((b) => [b.id, b.mus, b.soft, b.bust, b.hips])).toEqual(D.BODIES.map((b: { id: string; mus: number; soft: number; bust: number; hips: number }) => [b.id, b.mus, b.soft, b.bust, b.hips]));
     expect(E.SKINS).toEqual(D.SKINS);
     expect(E.HAIRS).toEqual(D.HAIRS);
     expect(E.IRISES).toEqual(D.IRISES);
@@ -77,6 +77,12 @@ describe('appearance (Diamond Engine)', () => {
     expect(E.lookAtAge(l, 60).hairStyle).toBe('thin');
     expect(E.lookAtAge({ ...l, hairLoss: 0 }, 60).hairStyle).toBe('short');
     expect(E.lookAtAge({ ...l, beard: 'full' }, 12).beard).toBeUndefined();
+    // Bust and hips: adult feminine builds use the sliders; teens grow into them; masculine frames have none.
+    const f = { ...E.randomAppearance('female'), fem: true, body: 'full', bust: 0.9, hips: 0.2 };
+    expect(E.lookAtAge(f, 30)).toMatchObject({ bust: 0.9, hips: 0.2 });
+    expect(E.lookAtAge(f, 14).bust!).toBeLessThan(0.9);
+    expect(E.lookAtAge({ ...f, bust: undefined }, 30).bust).toBe(0.78);
+    expect(E.lookAtAge({ ...f, fem: false }, 30).bust).toBeUndefined();
   });
 
   it('keeps a designed look and draws the family around it', () => {

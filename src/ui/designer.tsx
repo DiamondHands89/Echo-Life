@@ -109,8 +109,9 @@ export function DesignControls({ tab, value: v, onChange }: { tab: DesignTab; va
           <Label>FRAME</Label>
           <Chips options={[{ id: 'f', label: 'Feminine' }, { id: 'm', label: 'Masculine' }]} value={v.fem ? 'f' : 'm'} onChange={(x) => set({ fem: x === 'f', beard: x === 'f' ? 'none' : v.beard })} />
           <Label>PHYSIQUE</Label>
-          <Chips options={BODIES.map((b) => ({ id: b.id, label: b.label }))} value={v.body} onChange={(body) => set({ body })} />
+          <Chips options={BODIES.map((b) => ({ id: b.id, label: b.label }))} value={v.body} onChange={(body) => set({ body, bust: undefined, hips: undefined })} />
           <Slider label="Height" value={v.tall} min={0.9} max={1.1} onChange={(tall) => set({ tall })} left="Short" right="Tall" />
+          {v.fem ? <FigureSliders value={v} onChange={onChange} /> : null}
         </>
       );
     case 'face':
@@ -159,6 +160,18 @@ export function DesignControls({ tab, value: v, onChange }: { tab: DesignTab; va
         </>
       );
   }
+}
+
+/** Bust and hips, for feminine adult builds (Diamond Engine draws them on feminine figures only). */
+export function FigureSliders({ value: v, onChange }: { value: Appearance; onChange: (v: Appearance) => void }) {
+  const B = BODIES.find((b) => b.id === v.body) ?? BODIES[2];
+  return (
+    <>
+      <Label>FIGURE (ADULT)</Label>
+      <Slider label="Bust" value={v.bust ?? B.bust} onChange={(bust) => onChange({ ...v, bust })} left="Smaller" right="Fuller" />
+      <Slider label="Hips & seat" value={v.hips ?? B.hips} onChange={(hips) => onChange({ ...v, hips })} left="Narrower" right="Curvier" />
+    </>
+  );
 }
 
 /** Hair and beard: in the creator, and at the salon later in life. */
