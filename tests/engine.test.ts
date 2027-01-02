@@ -153,6 +153,26 @@ describe('family generation', () => {
   });
 });
 
+describe('contacts', () => {
+  it('lets you drop acquaintances, but never family or partners', () => {
+    E.seed(7);
+    const g = E.newGame({ startYear: 2000 });
+    const stranger = E.createPerson(g, { birthYear: 1990, origin: 'met' });
+    E.relation(g, stranger.id).social = 'acquaintance';
+    expect(E.interactionsFor(g, stranger.id).some((i) => i.id === 'forget')).toBe(true);
+    E.forgetContact(g, stranger.id);
+    expect(g.relations[stranger.id]).toBeUndefined();
+    expect(g.people[stranger.id]).toBeDefined();
+    const mum = E.player(g).parentIds[0];
+    expect(E.canForget(g, mum)).toBe(false);
+    E.forgetContact(g, mum);
+    expect(g.relations[mum]).toBeDefined();
+    const date = E.createPerson(g, { birthYear: 1990, origin: 'met' });
+    E.relation(g, date.id).romance = 'partner';
+    expect(E.canForget(g, date.id)).toBe(false);
+  });
+});
+
 describe('multiple partners', () => {
   beforeEach(() => E.setEntitlement('lovers', true));
   afterEach(() => E.setEntitlement('lovers', false));

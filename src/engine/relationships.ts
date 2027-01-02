@@ -14,7 +14,7 @@ import type { GameState, Person, Relation } from './types';
 import { candidateGender } from './identity';
 import { hasEntitlement } from './entitlements';
 import { laws } from './world';
-import { isTeachingStaff, rosterInteractions, rosterLabel } from './rosters';
+import { isTeachingStaff, rosterEntry, rosterInteractions, rosterLabel } from './rosters';
 
 export const ACTIVE_ROMANCE = ['partner', 'fiance', 'spouse'] as const;
 
@@ -309,7 +309,24 @@ export function interactionsFor(g: GameState, id: string): Interaction[] {
     list.push({ id: 'end', label: r.romance === 'spouse' ? 'Divorce' : 'Break up', run: endRelationship });
   }
   if ((isActiveRomance(r) || r.romance === 'fling') && myAge >= 18) list.push({ id: 'baby', label: 'Try for a baby', run: tryForBaby });
+  if (canForget(g, id)) list.push({ id: 'forget', label: 'Remove from contacts', run: forgetContact });
   return list;
+}
+
+/** Somebody you can drop from your contacts: not family, not a partner, not somebody you live with, and not a classmate or
+ * coworker (school and work keep them in your life). */
+export function canForget(g: GameState, id: string): boolean {
+  const r = g.relations[id], p = g.people[id];
+  if (!r || !p || id === g.playerId || r.household || kinLabel(g, id) || rosterEntry(g, id)) return false;
+  if (r.romance && r.romance !== 'ex') return false;
+  return !player(g).spouseIds.includes(id) && !player(g).childIds.includes(id) && !player(g).parentIds.includes(id);
+}
+
+/** Drops somebody from your contacts. They still exist, and you could meet them again. */
+export function forgetContact(g: GameState, id: string): void {
+  if (!canForget(g, id)) return;
+  delete g.relations[id];
+  say(g, `🗑️ You deleted ${fullName(g.people[id])}'s number.`);
 }
 
 // ------------------------------------------------------------------ dating

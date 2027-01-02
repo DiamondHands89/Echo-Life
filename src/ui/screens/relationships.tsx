@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import {
   adopt, ageOf, familyOf, familyReunion, findDates, flings, fullName, interactionsFor, inviteToLive, isActiveRomance, isAlive,
-  kinLabel, labelFor, makeFriends, player, portraitOf, moveInWith, partners, playerAge, money, godAdjustPerson, productById, bundleById, type FamilyGroup, type GameState,
+  kinLabel, rosterEntry, labelFor, makeFriends, player, portraitOf, moveInWith, partners, playerAge, money, godAdjustPerson, productById, bundleById, type FamilyGroup, type GameState,
 } from '../../engine';
 import { avatar } from '../avatar';
 import { FigureView } from '../figure/FigureView';
@@ -140,10 +140,10 @@ export function PersonScreen({ id }: { id: string }) {
   const t = useTheme();
   const nav = useNav();
   const p = g.people[id];
-  if (!p || !isAlive(p)) {
+  if (!p || !isAlive(p) || (!g.relations[id] && !kinLabel(g, id) && !rosterEntry(g, id))) {
     return (
       <Screen title="Relationship">
-        <Info>{p ? `${fullName(p)} has passed away.` : 'This person is no longer in your life.'}</Info>
+        <Info>{p && !isAlive(p) ? `${fullName(p)} has passed away.` : p ? `${fullName(p)} is no longer in your contacts.` : 'This person is no longer in your life.'}</Info>
       </Screen>
     );
   }
@@ -175,7 +175,7 @@ export function PersonScreen({ id }: { id: string }) {
       </Section>
       <Section title="Interact">
         {ints.map((it, i) => (
-          <Row key={it.id} title={it.label} danger={['argue', 'insult', 'fight', 'end', 'endfling'].includes(it.id)} last={i === ints.length - 1}
+          <Row key={it.id} title={it.label} danger={['argue', 'insult', 'fight', 'end', 'endfling', 'forget'].includes(it.id)} last={i === ints.length - 1}
             onPress={() => store.act((gg) => it.run(gg, id))} />
         ))}
       </Section>
